@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>ISP Login Portal</title>
+</head>
+<body>
+
+<h2>Welcome to Internet Service</h2>
+
+<form method="POST" action="/api/auth/">
+    {% csrf_token %}
+
+    <input type="hidden" name="link_login" value="{{ link_login }}">
+
+    <input type="text" name="username" value="{{ username }}" placeholder="Username" required />
+    <br><br>
+
+    <input type="password" name="password" value="{{ password }}" placeholder="Password" />
+    <br><br>
+
+    <button type="submit">Connect</button>
+</form>
+
+</body>
+</html>

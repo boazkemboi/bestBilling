@@ -3,7 +3,7 @@ from requests.auth import HTTPBasicAuth
 from django.core import settings
 
 def get_access_token():
-    url = "https://sandbox.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials"
+    url = "https://api.safaricom.co.ke/oauth/v1/generate?grant_type=client_credentials"
     response = requests.get(url, auth=HTTPBasicAuth(CONSUMER_KEY, CONSUMER_SECRET))
     return response.json()['access_token']
 
@@ -39,3 +39,4 @@ def stk_push(phone, amount):
     requests.post(url, json=payload, headers=headers)  
     #response = requests.post(url, json=payload, headers=headers)
     #response_data = response.json()  
+

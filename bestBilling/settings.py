@@ -25,8 +25,15 @@ SECRET_KEY = 'django-insecure-8u+jt&p=5len4b+wq+2a_njbskm_cjnyhr*$ld&)5&a+l&-!rk
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = True
 
-ALLOWED_HOSTS = []
+ALLOWED_HOSTS = [
+    '567d-154-159-238-76.ngrok-free.app'
+]
 
+CSRF_TRUSTED_ORIGINS = [
+    "http://127.0.0.1:8000",
+    "http://localhost:8000",
+    "https://567d-154-159-238-76.ngrok-free.app"
+]
 
 # Application definition
 
@@ -37,6 +44,9 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+
+    'core',
+    'billing', 
 ]
 
 MIDDLEWARE = [
@@ -126,7 +136,7 @@ CONSUMER_KEY = "laFKCT5jCAReUA3jEqH9sIOHrhlBE3ifAG0SLoFA9fMnzOIV"
 CONSUMER_SECRET = "nMsOyUeGjfrxNckxwGUwR8BpOhYhp6KdpSPYGdfHoAbcQhHbnugjPXpyktcYRIHA"
 MPESA_SHORTCODE = "4976224"
 MPESA_PASSKEY = "7c93ab6d4e9c2407521623eda425286ca3044a4989fc95ce8f0d8532750db321"
-MPESA_CALLBACK_URL = "https://af9a-154-159-238-237.ngrok-free.app/mpesa/callback/"
+MPESA_CALLBACK_URL = "https://567d-154-159-238-76.ngrok-free.app/api/mpesa/callback/"
 MPESA_INITIATOR = "bestallies"
 #MPESA_SECURITY_CREDENTIAL = "Best254Tech"
 MPESA_INITIATOR_PASSWORD = '254BestAllies123!!'
