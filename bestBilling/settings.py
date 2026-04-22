@@ -26,13 +26,14 @@ SECRET_KEY = 'django-insecure-8u+jt&p=5len4b+wq+2a_njbskm_cjnyhr*$ld&)5&a+l&-!rk
 DEBUG = True
 
 ALLOWED_HOSTS = [
-    '567d-154-159-238-76.ngrok-free.app'
+    'bestcharge.pythonanywhere.com'
 ]
 
 CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1:8000",
     "http://localhost:8000",
-    "https://567d-154-159-238-76.ngrok-free.app"
+    "https://567d-154-159-238-76.ngrok-free.app",
+    "https://bestcharge.pythonanywhere.com/"
 ]
 
 # Application definition
@@ -44,9 +45,10 @@ INSTALLED_APPS = [
     'django.contrib.sessions',
     'django.contrib.messages',
     'django.contrib.staticfiles',
+    'rest_framework',
 
     'core',
-    'billing', 
+    'billing',
 ]
 
 MIDDLEWARE = [

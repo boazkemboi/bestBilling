@@ -1,10 +1,10 @@
 from django.shortcuts import render
 from django.http import JsonResponse, HttpResponseRedirect
 from .models import Customer, Payment
-from .mikrotik import enable_user
+from .mikrotik import enable_user, create_user
 from datetime import timedelta
 from django.utils import timezone
-import json
+import json, random, string
 from .mikrotik import disable_user
 from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
@@ -31,7 +31,7 @@ def normalize(phone):
     return phone
 
 def get_item(metadata, name):
-    return next((i['Value'] for i in metadata if i['Name'] == name), None)       
+    return next((i['Value'] for i in metadata if i['Name'] == name), None)
 
 @csrf_exempt
 def mpesa_callback(request):
@@ -156,5 +156,157 @@ def auto_login(request):
 
     if customer:
         return HttpResponse("ALLOW")
-    
-    return HttpResponse("DENY")    
+
+    return HttpResponse("DENY")
+
+# -------------------------
+# GENERATE ACCOUNT
+# -------------------------
+def generate_account():
+    return ''.join(random.choices(string.ascii_uppercase + string.digits, k=8))
+
+
+# -------------------------
+# GRANT (START PAYMENT)
+# -------------------------
+
+@csrf_exempt
+def grant(request):
+
+    # 🔴 MUST ensure body exists and is valid JSON
+    try:
+        if not request.body:
+            return JsonResponse({
+                "status": "error",
+                "message": "Empty request body"
+            }, status=400)
+
+        data = json.loads(request.body.decode("utf-8"))
+
+    except json.JSONDecodeError:
+        return JsonResponse({
+            "status": "error",
+            "message": "Invalid JSON format"
+        }, status=400)
+
+    except Exception as e:
+        return JsonResponse({
+            "status": "error",
+            "message": str(e)
+        }, status=500)
+
+    # 🔵 validate required fields safely
+    phone = data.get("phone_number")
+    plan_id = data.get("plan_id")
+    amount = data.get("amount")
+
+    if not phone or not plan_id:
+        return JsonResponse({
+            "status": "error",
+            "message": "Missing required fields"
+        }, status=400)
+
+    # 🔵 generate account safely
+    account_number = generate_account()
+    username = account_number
+    password = "1234"
+
+    # 🔵 create customer
+    customer = Customer.objects.create(
+        phone=phone,
+        username=username,
+        password=password,
+        account_number=account_number
+    )
+
+    return JsonResponse({
+        "status": "success",
+        "account_number": account_number
+    })
+
+
+# -------------------------
+# VERIFY PAYMENT (POLLING)
+# -------------------------
+@csrf_exempt
+def verify(request):
+    data = json.loads(request.body)
+
+    account = data["account_number"]
+
+    try:
+        customer = Customer.objects.get(account_number=account)
+
+        # SIMULATED PAYMENT APPROVAL
+        if not customer.is_active:
+            customer.is_active = True
+            customer.save()
+
+            create_user(customer.username, customer.password)
+            enable_user(customer.username)
+
+        return JsonResponse({
+            "status": "success",
+            "username": customer.username,
+            "password": customer.password
+        })
+
+    except Customer.DoesNotExist:
+        return JsonResponse({"status": "error"})
+
+
+# -------------------------
+# VOUCHER (SIMPLE LOGIC)
+# -------------------------
+@csrf_exempt
+def voucher(request):
+    data = json.loads(request.body)
+
+    code = data["voucher_code"]
+
+    if code == "FREE123":
+
+        username = generate_account()
+
+        Customer.objects.create(
+            phone="voucher",
+            username=username,
+            password="1234",
+            account_number=code,
+            is_active=True
+        )
+
+        return JsonResponse({
+            "status": "success",
+            "username": username,
+            "password": "1234"
+        })
+
+    return JsonResponse({"status": "error"})
+
+
+# -------------------------
+# MPESA REDEEM (SIMPLIFIED)
+# -------------------------
+@csrf_exempt
+def mpesa_redeem(request):
+    data = json.loads(request.body)
+
+    code = data["mpesa_code"]
+
+    username = generate_account()
+
+    Customer.objects.create(
+        phone="mpesa",
+        username=username,
+        password="1234",
+        account_number=code,
+        is_active=True
+    )
+
+    return JsonResponse({
+        "status": "success",
+        "username": username,
+        "password": "1234"
+    })
+
