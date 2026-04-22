@@ -33,8 +33,19 @@ CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1:8000",
     "http://localhost:8000",
     "https://567d-154-159-238-76.ngrok-free.app",
-    "https://bestcharge.pythonanywhere.com/"
+    "https://bestcharge.pythonanywhere.com/",
+    "http://192.168.1.1",
+    "http://192.168.88.1",  # Your MikroTik hotspot gateway IP
 ]
+
+# CORS & Hotspot Settings
+CORS_ALLOWED_ORIGINS = [
+    "http://192.168.1.1",
+    "http://192.168.x.x",  # Your MikroTik hotspot gateway IP
+    "https://bestcharge.pythonanywhere.com",
+]
+
+CORS_ALLOW_CREDENTIALS = True
 
 # Application definition
 
@@ -49,6 +60,7 @@ INSTALLED_APPS = [
 
     'core',
     'billing',
+    'corsheaders',
 ]
 
 MIDDLEWARE = [
@@ -59,6 +71,8 @@ MIDDLEWARE = [
     'django.contrib.auth.middleware.AuthenticationMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
+    'corsheaders.middleware.CorsMiddleware',
+    'django.middleware.common.CommonMiddleware',
 ]
 
 ROOT_URLCONF = 'bestBilling.urls'
@@ -144,3 +158,15 @@ MPESA_INITIATOR = "bestallies"
 MPESA_INITIATOR_PASSWORD = '254BestAllies123!!'
 MPESA_SECURITY_CREDENTIAL = 'Vrx2PP3I+KWbQPqMrAzyI26h3LmWEPa3RhD4tRjF0PO1ljAwOxHycNdKeg8Mf8FbC0yqguww+ScCN8cvWL4GjoFQr10TOro1rWXnmqSnUtbtgKvpweiQvooeSynd4LFz8gdba1btKOXMMaw65EQbYOZjP4FjdNob+3UXw1/b8ZU7wzMZb/nC6WU1uLto+GCCubsu7ocOCF7jfylurV+K+0492O5CE0J1XyccGALhse/7/ZfWlg/m0uaN2BHER4Xi8BdRbtpVQCkJxCwC1u4/fzkPTFmfbj3CogmXBPQuabQSq5iJ1qnZ11DtKmp1pTCXi3vO1whTyS5l1xF5NPWrww=='
 BASE_URL = "https://api.safaricom.co.ke"  # or "sandbox"
+
+# MikroTik Configuration
+MIKROTIK_HOST = "192.168.1.1"  # Your MikroTik IP
+MIKROTIK_USERNAME = "admin"
+MIKROTIK_PASSWORD = "11227711"
+MIKROTIK_PORT = 8728  # API Port
+MIKROTIK_USE_SSL = False
+
+# Hotspot Configuration
+MIKROTIK_HOTSPOT_NAME = "bestallies_hotspot"
+MIKROTIK_PROFILE = "default"
+MIKROTIK_ROUTER_ID = 2

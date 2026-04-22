@@ -1,13 +1,19 @@
 from django.shortcuts import render
-from django.http import JsonResponse, HttpResponseRedirect
-from .models import Customer, Payment
-from .mikrotik import enable_user, create_user
+from django.http import JsonResponse, HttpResponseRedirect, HttpResponse
+from .models import Customer, Payment, Package
+from .mikrotik import enable_user, create_user, disable_user
 from datetime import timedelta
 from django.utils import timezone
 import json, random, string
-from .mikrotik import disable_user
-from django.http import HttpResponse
 from django.views.decorators.csrf import csrf_exempt
+from django.views.decorators.http import require_http_methods
+from rest_framework.decorators import api_view
+from rest_framework.response import Response
+from rest_framework import status
+import json
+import logging
+
+logger = logging.getLogger(__name__)
 
 def home(request):
     return HttpResponse("ISP Billing System is Running 🚀")
@@ -16,7 +22,8 @@ def get_customer_by_phone(phone):
     phone = str(phone).replace("+254", "0")
     return Customer.objects.filter(phone=phone).first()
 
-def normalize(phone):
+def normalize_phone(phone):
+    """Normalize phone number to international format"""
     phone = str(phone).strip()
 
     if phone.startswith("+"):
@@ -33,121 +40,165 @@ def normalize(phone):
 def get_item(metadata, name):
     return next((i['Value'] for i in metadata if i['Name'] == name), None)
 
+def generate_account():
+    """Generate unique account number"""
+    import random, string
+    return ''.join(random.choices(string.ascii_uppercase + string.digits, k=8))
+
+# ===== M-PESA CALLBACK =====
+
 @csrf_exempt
+@require_http_methods(["POST"])
 def mpesa_callback(request):
-
-    print("🔥 CALLBACK HIT")
-
+    """
+    M-Pesa payment callback
+    """
     try:
         data = json.loads(request.body)
-        print("📦 RAW DATA:", data)
+        result = data.get('Body', {}).get('stkCallback', {})
 
-        result = data['Body']['stkCallback']
-
-        if result['ResultCode'] != 0:
-            print("❌ Payment failed")
+        if result.get('ResultCode') != 0:
+            logger.warning(f"M-Pesa payment failed: {result}")
             return JsonResponse({"status": "failed"})
 
-        metadata = result['CallbackMetadata']['Item']
+        # Extract payment details
+        metadata = result.get('CallbackMetadata', {}).get('Item', [])
 
-        amount = get_item(metadata, "Amount")
-        phone = get_item(metadata, "PhoneNumber")
-        code = get_item(metadata, "MpesaReceiptNumber")
-
-        phone = normalize(phone)
+        amount = next((item['Value'] for item in metadata if item['Name'] == 'Amount'), None)
+        phone = next((item['Value'] for item in metadata if item['Name'] == 'PhoneNumber'), None)
+        mpesa_code = next((item['Value'] for item in metadata if item['Name'] == 'MpesaReceiptNumber'), None)
 
         if not phone:
-            print("❌ PHONE NOT FOUND IN CALLBACK")
-            return JsonResponse({"error": "Invalid callback"})
+            logger.error("Phone number not in callback")
+            return JsonResponse({"status": "error"})
 
-        print("📞 PHONE:", phone)
+        phone = normalize_phone(phone)
 
-        # 🔍 FIX MOST COMMON ISSUE HERE
-        phone = normalize(phone)
-        customer = Customer.objects.filter(phone=str(phone)).first()
+        # Find customer
+        customer = Customer.objects.filter(phone=phone).first()
 
         if not customer:
-            print("❌ CUSTOMER NOT FOUND")
-            return JsonResponse({"error": "Customer not found"})
+            logger.error(f"Customer not found: {phone}")
+            return JsonResponse({"status": "error"})
 
-        print("✅ CUSTOMER FOUND:", customer)
+        # Update payment
+        payment = Payment.objects.filter(customer=customer, status="pending").first()
+        if payment:
+            payment.status = "completed"
+            payment.mpesa_code = mpesa_code
+            payment.completed_at = timezone.now()
+            payment.save()
 
-        # 💰 Save payment
-        Payment.objects.create(
-            customer=customer,
-            amount=amount,
-            mpesa_code=code,
-            status="completed"
-        )
-
-        print("💰 PAYMENT SAVED")
-
-        # 🔓 Activate customer
-        customer.is_active = True
-        customer.expiry_date = timezone.now() + timedelta(days=customer.package.duration_days)
-        customer.save()
-
-        print("✅ CUSTOMER ACTIVATED")
-
-        # 🌐 MikroTik enable
-        try:
-            enable_user(customer.username)
-            print("📶 MIKROTIK ENABLED")
-        except Exception as e:
-            print("❌ MIKROTIK ERROR:", e)
+        logger.info(f"Payment completed: {phone} - {mpesa_code}")
 
         return JsonResponse({"status": "success"})
 
     except Exception as e:
-        print("💥 ERROR:", e)
-        return JsonResponse({"error": str(e)})
+        logger.error(f"M-Pesa callback error: {e}")
+        return JsonResponse({"status": "error", "message": str(e)})
 
-def deactivate_expired_users():
-    users = Customer.objects.filter(is_active=True, expiry_date__lt=timezone.now())
+# ===== MANAGEMENT COMMANDS =====
 
-    for user in users:
-        user.is_active = False
-        user.save()
-        disable_user(user.username)
+@csrf_exempt
+@require_http_methods(["POST"])
+def deactivate_expired(request):
+    """Deactivate expired users (call periodically)"""
+    try:
+        now = timezone.now()
+        expired = Customer.objects.filter(
+            is_active=True,
+            expiry_date__lt=now
+        )
 
+        count = 0
+        for customer in expired:
+            customer.is_active = False
+            customer.save()
+            try:
+                disable_user(customer.username, customer.router_id)
+                count += 1
+            except Exception as e:
+                logger.error(f"Failed to disable {customer.username}: {e}")
+
+        logger.info(f"Deactivated {count} expired users")
+
+        return JsonResponse({
+            "status": "success",
+            "deactivated": count
+        })
+
+    except Exception as e:
+        logger.error(f"Deactivation error: {e}")
+        return JsonResponse({
+            "status": "error",
+            "message": str(e)
+        }, status=500)
+
+# ===== HOTSPOT LOGIN VIEWS =====
+
+@csrf_exempt
+@require_http_methods(["GET"])
 def hotspot_login(request):
-    return render(request, "login.html", {
-        "username": request.GET.get("username", ""),
-        "password": request.GET.get("password", ""),
-        "link_login": request.GET.get("link-login", ""),
-    })
+    """Render hotspot login page"""
+    try:
+        # Get MikroTik parameters
+        dst = request.GET.get("dst", "")
+        link_login = request.GET.get("link-login", "")
+        link_orig = request.GET.get("link-orig", "")
+        username = request.GET.get("username", "")
 
+        context = {
+            "dst": dst,
+            "link_login": link_login,
+            "link_orig": link_orig,
+            "username": username,
+        }
+
+        return render(request, "hotspot_login.html", context)
+    except Exception as e:
+        logger.error(f"Hotspot login error: {e}")
+        return HttpResponse("Error loading login page")
+
+# ===== AUTHENTICATION FOR MIKROTIK =====
+
+@csrf_exempt
+@require_http_methods(["GET", "POST"])
 def authenticate_user(request):
-    username = (
-        request.GET.get("username") or
-        request.POST.get("username") or
-        request.GET.get("user")
-    )
+    """Authenticate user for MikroTik login"""
+    try:
+        username = (
+            request.GET.get("username") or
+            request.POST.get("username") or
+            request.GET.get("user")
+        )
 
-    link_login = request.GET.get("link-login") or request.POST.get("link_login")
+        link_login = request.GET.get("link-login") or request.POST.get("link_login")
 
-    if not username:
-        return HttpResponse("DENY: No username provided")
+        if not username:
+            return HttpResponse("DENY")
 
-    customer = Customer.objects.filter(username=username).first()
+        customer = Customer.objects.filter(username=username).first()
 
-    # ❌ Invalid user
-    if not customer:
+        if not customer:
+            return HttpResponse("DENY")
+
+        if not customer.is_active:
+            return HttpResponse("DENY")
+
+        if customer.is_expired():
+            customer.is_active = False
+            customer.save()
+            disable_user(customer.username, customer.router_id)
+            return HttpResponse("DENY")
+
         if link_login:
-            return HttpResponseRedirect(f"{link_login}?error=invalid")
-        return HttpResponse("DENY: Invalid user")
+            return HttpResponseRedirect(link_login)
 
-    # ❌ Inactive user
-    if not customer.is_active:
-        if link_login:
-            return HttpResponseRedirect(f"{link_login}?error=inactive")
-        return HttpResponse("DENY: Account inactive")
+        return HttpResponse("ALLOW")
 
-    # ✅ SUCCESS → allow MikroTik login
-    if link_login:
-        return HttpResponseRedirect(link_login)
-
-    return HttpResponse("ALLOW")
+    except Exception as e:
+        logger.error(f"Authentication error: {e}")
+        return HttpResponse("DENY")
 
 def auto_login(request):
     username = request.GET.get("username")
@@ -166,123 +217,255 @@ def generate_account():
     return ''.join(random.choices(string.ascii_uppercase + string.digits, k=8))
 
 
-# -------------------------
-# GRANT (START PAYMENT)
-# -------------------------
+# ===== PAYMENT PROCESSING =====
 
 @csrf_exempt
+@require_http_methods(["POST"])
 def grant(request):
-
-    # 🔴 MUST ensure body exists and is valid JSON
+    """
+    Initiate payment process
+    Expected: phone_number, plan_id, router_id, account_number
+    """
     try:
-        if not request.body:
+        data = json.loads(request.body.decode("utf-8"))
+
+        phone = data.get("phone_number")
+        plan_id = data.get("plan_id")
+        router_id = data.get("router_id", 2)
+        account_number = data.get("account_number")
+
+        if not phone or not plan_id:
             return JsonResponse({
                 "status": "error",
-                "message": "Empty request body"
+                "message": "Missing required fields"
             }, status=400)
 
-        data = json.loads(request.body.decode("utf-8"))
+        # Normalize phone
+        phone = normalize_phone(phone)
+
+        # Check if customer exists
+        customer = Customer.objects.filter(phone=phone).first()
+
+        if not customer:
+            # Create new customer
+            username = account_number or generate_account()
+            customer = Customer.objects.create(
+                phone=phone,
+                username=username,
+                password="1234",
+                account_number=account_number or username,
+                router_id=router_id,
+            )
+
+        # Get package and create payment
+        try:
+            package = Package.objects.get(id=plan_id)
+        except Package.DoesNotExist:
+            return JsonResponse({
+                "status": "error",
+                "message": "Invalid plan"
+            }, status=400)
+
+        # Create payment record
+        payment = Payment.objects.create(
+            customer=customer,
+            amount=package.price,
+            plan_id=plan_id,
+            router_id=router_id,
+            status="pending"
+        )
+
+        logger.info(f"Payment initiated: {customer.phone} - Plan {plan_id}")
+
+        return JsonResponse({
+            "status": "success",
+            "message": "Payment processing initiated",
+            "account_number": customer.account_number,
+            "username": customer.username,
+        })
 
     except json.JSONDecodeError:
         return JsonResponse({
             "status": "error",
-            "message": "Invalid JSON format"
+            "message": "Invalid JSON"
         }, status=400)
-
     except Exception as e:
+        logger.error(f"Grant error: {e}")
         return JsonResponse({
             "status": "error",
             "message": str(e)
         }, status=500)
-
-    # 🔵 validate required fields safely
-    phone = data.get("phone_number")
-    plan_id = data.get("plan_id")
-    amount = data.get("amount")
-
-    if not phone or not plan_id:
-        return JsonResponse({
-            "status": "error",
-            "message": "Missing required fields"
-        }, status=400)
-
-    # 🔵 generate account safely
-    account_number = generate_account()
-    username = account_number
-    password = "1234"
-
-    # 🔵 create customer
-    customer = Customer.objects.create(
-        phone=phone,
-        username=username,
-        password=password,
-        account_number=account_number
-    )
-
-    return JsonResponse({
-        "status": "success",
-        "account_number": account_number
-    })
 
 
 # -------------------------
 # VERIFY PAYMENT (POLLING)
 # -------------------------
 @csrf_exempt
+@require_http_methods(["POST"])
 def verify(request):
-    data = json.loads(request.body)
-
-    account = data["account_number"]
-
+    """
+    Verify payment status (polling endpoint)
+    Expected: account_number
+    Returns: username, password if payment successful
+    """
     try:
-        customer = Customer.objects.get(account_number=account)
+        data = json.loads(request.body.decode("utf-8"))
+        account_number = data.get("account_number")
 
-        # SIMULATED PAYMENT APPROVAL
-        if not customer.is_active:
-            customer.is_active = True
-            customer.save()
+        if not account_number:
+            return JsonResponse({
+                "Status": "danger",
+                "Message": "Account number required"
+            }, status=400)
 
-            create_user(customer.username, customer.password)
-            enable_user(customer.username)
+        customer = Customer.objects.get(account_number=account_number)
 
+        # Check if payment was completed
+        payment = Payment.objects.filter(
+            customer=customer,
+            status="completed"
+        ).latest('created_at')
+
+        if payment and payment.completed_at:
+            # Payment successful - activate on MikroTik
+            if not customer.is_active:
+                customer.is_active = True
+                customer.expiry_date = timezone.now() + timedelta(days=customer.package.duration_days)
+                customer.save()
+
+                try:
+                    create_user(customer.username, customer.password, customer.router_id)
+                    enable_user(customer.username, customer.router_id)
+                    logger.info(f"User activated: {customer.username}")
+                except Exception as e:
+                    logger.error(f"MikroTik activation error: {e}")
+
+            return JsonResponse({
+                "Status": "success",
+                "username": customer.username,
+                "tyhK": customer.password,  # Note: 'tyhK' matches frontend expectation
+            })
+
+        # Payment still pending
         return JsonResponse({
-            "status": "success",
-            "username": customer.username,
-            "password": customer.password
+            "Status": "pending",
+            "Message": "Payment verification in progress"
         })
 
     except Customer.DoesNotExist:
-        return JsonResponse({"status": "error"})
+        return JsonResponse({
+            "Status": "danger",
+            "Message": "Account not found"
+        }, status=404)
+    except Payment.DoesNotExist:
+        return JsonResponse({
+            "Status": "pending",
+            "Message": "Payment pending"
+        })
+    except Exception as e:
+        logger.error(f"Verify error: {e}")
+        return JsonResponse({
+            "Status": "danger",
+            "Message": str(e)
+        }, status=500)
 
 
-# -------------------------
-# VOUCHER (SIMPLE LOGIC)
-# -------------------------
+# ===== VOUCHER REDEMPTION =====
+
 @csrf_exempt
-def voucher(request):
-    data = json.loads(request.body)
+@require_http_methods(["POST"])
+def redeem_voucher(request):
+    """Redeem voucher code"""
+    try:
+        data = json.loads(request.body)
+        voucher_code = data.get("voucher_code")
+        router_id = data.get("router_id", 2)
 
-    code = data["voucher_code"]
+        if not voucher_code:
+            return JsonResponse({
+                "status": "error",
+                "message": "Voucher code required"
+            }, status=400)
 
-    if code == "FREE123":
+        # Validate voucher in your system
+        # This is simplified - implement your own voucher logic
+        if voucher_code == "FREE123":
+            username = generate_account()
+            customer = Customer.objects.create(
+                phone="voucher",
+                username=username,
+                password="1234",
+                account_number=voucher_code,
+                is_active=True,
+                expiry_date=timezone.now() + timedelta(days=1),
+                router_id=router_id
+            )
 
+            create_user(username, "1234", router_id)
+            enable_user(username, router_id)
+
+            return JsonResponse({
+                "status": "success",
+                "username": username,
+                "tyhK": "1234"
+            })
+
+        return JsonResponse({
+            "status": "error",
+            "message": "Invalid voucher code"
+        }, status=400)
+
+    except Exception as e:
+        logger.error(f"Voucher error: {e}")
+        return JsonResponse({
+            "status": "error",
+            "message": str(e)
+        }, status=500)
+
+# ===== M-PESA CODE REDEMPTION =====
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def redeem_mpesa_code(request):
+    """Redeem M-Pesa transaction code"""
+    try:
+        data = json.loads(request.body)
+        mpesa_code = data.get("mpesa_code")
+
+        if not mpesa_code:
+            return JsonResponse({
+                "status": "error",
+                "message": "M-Pesa code required"
+            }, status=400)
+
+        # Validate M-Pesa code (you'd verify against M-Pesa API)
         username = generate_account()
-
-        Customer.objects.create(
-            phone="voucher",
+        customer = Customer.objects.create(
+            phone="mpesa",
             username=username,
             password="1234",
-            account_number=code,
-            is_active=True
+            account_number=mpesa_code,
+            is_active=True,
+            expiry_date=timezone.now() + timedelta(days=1)
         )
+
+        create_user(username, "1234")
+        enable_user(username)
 
         return JsonResponse({
             "status": "success",
             "username": username,
-            "password": "1234"
+            "tyhK": "1234"
         })
 
-    return JsonResponse({"status": "error"})
+    except Exception as e:
+        logger.error(f"M-Pesa redemption error: {e}")
+        return JsonResponse({
+            "status": "error",
+            "message": str(e)
+        }, status=500)
+
+
 
 
 # -------------------------
