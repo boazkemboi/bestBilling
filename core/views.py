@@ -386,7 +386,7 @@ def auto_login(request):
         return HttpResponse("ALLOW")
     return HttpResponse("DENY")
 
-
+#VERSION 1
 # ===== VOUCHER REDEMPTION =====
 
 @csrf_exempt
@@ -421,9 +421,9 @@ def redeem_voucher(request):
         logger.error(f"Voucher error: {e}")
         return JsonResponse({"status": "error", "message": str(e)}, status=500)
 
-
+#VERSION 1
 # ===== MPESA CODE REDEMPTION =====
-
+"""
 @csrf_exempt
 @require_http_methods(["POST"])
 def redeem_mpesa_code(request):
@@ -451,6 +451,79 @@ def redeem_mpesa_code(request):
     except Exception as e:
         logger.error(f"M-Pesa redemption error: {e}")
         return JsonResponse({"status": "error", "message": str(e)}, status=500)
+
+"""
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def redeem_mpesa_code(request):
+    try:
+        data = json.loads(request.body)
+        mpesa_code = data.get("mpesa_code")
+
+        if not mpesa_code:
+            return JsonResponse({
+                "status": "error",
+                "message": "M-Pesa code required"
+            }, status=400)
+
+        # 🔍 1. Find payment
+        payment = Payment.objects.filter(mpesa_code=mpesa_code).first()
+
+        if not payment:
+            return JsonResponse({
+                "status": "error",
+                "message": "Invalid or unknown M-Pesa code"
+            }, status=404)
+
+        if payment.status != "completed":
+            return JsonResponse({
+                "status": "error",
+                "message": "Payment not completed"
+            }, status=400)
+
+        # 🔥 2. Get customer from payment (NO CREATION HERE)
+        customer = payment.customer
+
+        if not customer:
+            return JsonResponse({
+                "status": "error",
+                "message": "No customer linked to this payment"
+            }, status=400)
+
+        # 🔥 3. Ensure package exists
+        if not customer.package:
+            return JsonResponse({
+                "status": "error",
+                "message": "No package assigned"
+            }, status=400)
+
+        # 🔥 4. Activate user
+        customer.is_active = True
+        customer.expiry_date = timezone.now() + timedelta(days=customer.package.duration_days)
+        customer.save()
+
+        username = customer.username
+        password = customer.password
+
+        # 🔥 5. MikroTik sync
+       # if not hotspot_user_exists(username):
+      #  create_user(username, password, customer.router_id)
+
+      #  enable_user(username, customer.router_id)
+
+        return JsonResponse({
+            "status": "success",
+            "username": username,
+            "tyhK": password
+        })
+
+    except Exception as e:
+        logger.error(f"M-Pesa redemption error: {e}")
+        return JsonResponse({
+            "status": "error",
+            "message": "Server error"
+        }, status=500)
 
 
 # ===== MIKROTIK STATUS =====
