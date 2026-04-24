@@ -1,13 +1,22 @@
 from django.db import models
 
+# =========================
+# PACKAGE / PLANS
+# =========================
 class Package(models.Model):
     name = models.CharField(max_length=100)
     price = models.DecimalField(max_digits=8, decimal_places=2)
-    speed = models.CharField(max_length=50)  # e.g. "5Mbps"
-    duration_days = models.IntegerField()
+
+    speed = models.CharField(max_length=50, blank=True, null=True)
+    duration_days = models.IntegerField(default=1)
+
+    # Optional: helps avoid frontend ID confusion
+    code = models.CharField(max_length=20, unique=True, blank=True, null=True)
+
+    is_active = models.BooleanField(default=True)
 
     def __str__(self):
-        return self.name
+        return f"{self.name} - {self.price}"
 
 
 # core/models.py - Add these fields
@@ -17,7 +26,7 @@ class Customer(models.Model):
     phone = models.CharField(max_length=20)
     username = models.CharField(max_length=50, unique=True)
     password = models.CharField(max_length=50)
-    account_number = models.CharField(max_length=20, unique=True)
+    account_number = models.CharField(max_length=20, unique=True, null=True, blank=True)
     package = models.ForeignKey(Package, on_delete=models.SET_NULL, null=True, blank=True)
 
     # New fields for MikroTik tracking
@@ -55,6 +64,7 @@ class Payment(models.Model):
     router_id = models.IntegerField(default=2)
 
     status = models.CharField(max_length=20, choices=PAYMENT_STATUS_CHOICES, default="pending")
+    checkout_request_id  = models.CharField(max_length=100, null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
 

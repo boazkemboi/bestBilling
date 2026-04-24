@@ -2,7 +2,9 @@ from django.urls import path
 from .views import (mpesa_callback, hotspot_login,
                     authenticate_user, grant, verify,
                     redeem_voucher, redeem_mpesa_code,
-                    deactivate_expired #mpesa_redeem
+                    deactivate_expired, mikrotik_status,
+                    mikrotik_dashboard, #mpesa_redeem
+
                     )
 
 app_name = 'core'
@@ -22,5 +24,9 @@ urlpatterns = [
     #path("mpesa-redeem/", mpesa_redeem, name='mpesa_redeem'),
     path('redeem_mpesa_code/', redeem_mpesa_code, name='redeem_mpesa'),
     path('deactivate-expired/', deactivate_expired, name='deactivate_expired'),
-    path('test/', test_view)
+    path('test/', test_view),
+    path('mikrotik-status/', mikrotik_status, name='mikrotik_status'),
+    path('mikrotik/', mikrotik_dashboard, name='mikrotik_dashboard'),
+    #path('check-mikrotik-ssh/', mikrotik_status_via_ssh, name='mikrotik_status_via_sshexit'),
+    #path('mikrotik-ssh/', mikrotik_dashboard_ssh, name='mikrotik_dashboard_ssh'),
 ]

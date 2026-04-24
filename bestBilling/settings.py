@@ -43,6 +43,7 @@ CORS_ALLOWED_ORIGINS = [
     "http://192.168.1.1",
     "http://192.168.x.x",  # Your MikroTik hotspot gateway IP
     "https://bestcharge.pythonanywhere.com",
+    "http://bestallies.hotspot"
 ]
 
 CORS_ALLOW_CREDENTIALS = True
@@ -152,7 +153,7 @@ CONSUMER_KEY = "laFKCT5jCAReUA3jEqH9sIOHrhlBE3ifAG0SLoFA9fMnzOIV"
 CONSUMER_SECRET = "nMsOyUeGjfrxNckxwGUwR8BpOhYhp6KdpSPYGdfHoAbcQhHbnugjPXpyktcYRIHA"
 MPESA_SHORTCODE = "4976224"
 MPESA_PASSKEY = "7c93ab6d4e9c2407521623eda425286ca3044a4989fc95ce8f0d8532750db321"
-MPESA_CALLBACK_URL = "https://567d-154-159-238-76.ngrok-free.app/api/mpesa/callback/"
+MPESA_CALLBACK_URL= "https://bestcharge.pythonanywhere.com/api/mpesa/callback/"
 MPESA_INITIATOR = "bestallies"
 #MPESA_SECURITY_CREDENTIAL = "Best254Tech"
 MPESA_INITIATOR_PASSWORD = '254BestAllies123!!'
@@ -170,3 +171,13 @@ MIKROTIK_USE_SSL = False
 MIKROTIK_HOTSPOT_NAME = "bestallies_hotspot"
 MIKROTIK_PROFILE = "default"
 MIKROTIK_ROUTER_ID = 2
+
+# In your Django settings
+import os
+
+MIKROTIK_CONFIG = {
+    'host': '154.159.238.89',
+    'ssh_user': 'fela',
+    'ssh_password': os.getenv('1234'),  # From environment variable
+    'tunnel_port': 8728
+}
