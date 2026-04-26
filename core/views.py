@@ -93,7 +93,37 @@ def mpesa_callback(request):
         payment.save()
 
         logger.error(f"✅ PAYMENT UPDATED: id={payment.id}")
-        return JsonResponse({"status": "success"})
+
+        # 🔥 4. Activate user
+        customer = payment.customer
+        customer.is_active = True
+        customer.expiry_date = timezone.now() + timedelta(days=customer.package.duration_days)
+        customer.save()
+
+        logger.error(f"✅  User package  activated    : id={payment.id}")
+
+        username = customer.username
+        password = customer.password
+         # 🔥 5. MikroTik sync
+       # if not hotspot_user_exists(username):
+        try:
+            created = create_user(username, password, customer.router_id)
+            enabled = enable_user(username, customer.router_id)
+            #enable_user(username)
+        except Exception as e:
+            logger.warning(f"MikroTik skipped: {e}")
+
+        if created and enabled:
+            logger.info(f"✅ MikroTik USER CREATED SUCCESSFULLY: id={payment.id}")
+        else:
+            logger.error(f"❌ MikroTik FAILED for payment id={payment.id}")
+
+        return JsonResponse({
+            "status": "success",
+            "username": username,
+            "tyhK": password
+        })
+
 
     except Exception as e:
         logger.error(f"M-Pesa callback error: {e}")
@@ -508,9 +538,9 @@ def redeem_mpesa_code(request):
 
         # 🔥 5. MikroTik sync
        # if not hotspot_user_exists(username):
-      #  create_user(username, password, customer.router_id)
+        create_user(username, password, customer.router_id)
 
-      #  enable_user(username, customer.router_id)
+        enable_user(username, customer.router_id)
 
         return JsonResponse({
             "status": "success",
