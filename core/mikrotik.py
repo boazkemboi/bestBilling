@@ -1,6 +1,6 @@
 import routeros_api
 
-ROUTER_IP = "139.180.208.222"
+ROUTER_IP = "10.200.179.125"
 USERNAME = "admin"
 PASSWORD = "11227711"
 PORT = 8728
@@ -17,7 +17,6 @@ def get_connection():
             password=PASSWORD,
             port=PORT,
             plaintext_login=True,
-            timeout=5
         )
         return connection.get_api()
     except Exception as e:
@@ -59,11 +58,11 @@ def create_user(username, password, profile="default"):
         if hotspot_user_exists(username):
             print(f"[MIKROTIK] User {username} already exists")
             return True
-
+        
         users.add(
-            name=username,
-            password=password,
-            profile=profile,
+            name=str(username),
+            password=str(password),
+            profile="default",
             disabled="false"
         )
 

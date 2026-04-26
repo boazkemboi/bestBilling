@@ -25,7 +25,7 @@ class Customer(models.Model):
     name = models.CharField(max_length=100, blank=True)
     phone = models.CharField(max_length=20)
     username = models.CharField(max_length=50, unique=True)
-    password = models.CharField(max_length=50)
+    password = models.CharField(max_length=128, default="1234")
     account_number = models.CharField(max_length=20, unique=True, null=True, blank=True)
     package = models.ForeignKey(Package, on_delete=models.SET_NULL, null=True, blank=True)
 

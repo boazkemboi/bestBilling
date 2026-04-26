@@ -117,8 +117,8 @@ def mpesa_callback(request):
          # 🔥 5. MikroTik sync
        # if not hotspot_user_exists(username):
         try:
-            created = create_user(username, password, customer.router_id)
-            enabled = enable_user(username, customer.router_id)
+            created = create_user(username, str(password), "default")
+            enabled = enable_user(username, "default")
             #enable_user(username)
         except Exception as e:
             logger.warning(f"MikroTik skipped: {e}")
@@ -548,9 +548,9 @@ def redeem_mpesa_code(request):
 
         # 🔥 5. MikroTik sync
        # if not hotspot_user_exists(username):
-        create_user(username, password, customer.router_id)
+        create_user(username, password, "default")
 
-        enable_user(username, customer.router_id)
+        enable_user(username, "default")
 
         return JsonResponse({
             "status": "success",

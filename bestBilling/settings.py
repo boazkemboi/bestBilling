@@ -23,16 +23,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = 'django-insecure-8u+jt&p=5len4b+wq+2a_njbskm_cjnyhr*$ld&)5&a+l&-!rk'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = False #True or False
+DEBUG = True #True or False
 
 ALLOWED_HOSTS = [
-    'bestcharge.pythonanywhere.com'
+    'bestcharge.pythonanywhere.com',
+    '6a13-154-159-238-136.ngrok-free.app'
 ]
 
 CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1:8000",
     "http://localhost:8000",
-    "https://567d-154-159-238-76.ngrok-free.app",
+    "https://6a13-154-159-238-136.ngrok-free.app",
     "https://bestcharge.pythonanywhere.com/",
     "http://192.168.1.1",
     "http://192.168.88.1",  # Your MikroTik hotspot gateway IP
@@ -43,6 +44,7 @@ CORS_ALLOWED_ORIGINS = [
     "http://192.168.1.1",
     "http://192.168.x.x",  # Your MikroTik hotspot gateway IP
     "https://bestcharge.pythonanywhere.com",
+    "https://6a13-154-159-238-136.ngrok-free.app",
     "http://bestallies.hotspot"
 ]
 
@@ -153,7 +155,7 @@ CONSUMER_KEY = "laFKCT5jCAReUA3jEqH9sIOHrhlBE3ifAG0SLoFA9fMnzOIV"
 CONSUMER_SECRET = "nMsOyUeGjfrxNckxwGUwR8BpOhYhp6KdpSPYGdfHoAbcQhHbnugjPXpyktcYRIHA"
 MPESA_SHORTCODE = "4976224"
 MPESA_PASSKEY = "7c93ab6d4e9c2407521623eda425286ca3044a4989fc95ce8f0d8532750db321"
-MPESA_CALLBACK_URL= "https://bestcharge.pythonanywhere.com/api/mpesa/callback/"
+MPESA_CALLBACK_URL= "https://6a13-154-159-238-136.ngrok-free.app/api/mpesa/callback/"
 MPESA_INITIATOR = "bestallies"
 #MPESA_SECURITY_CREDENTIAL = "Best254Tech"
 MPESA_INITIATOR_PASSWORD = '254BestAllies123!!'
