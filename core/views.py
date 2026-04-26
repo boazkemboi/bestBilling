@@ -94,8 +94,18 @@ def mpesa_callback(request):
 
         logger.error(f"✅ PAYMENT UPDATED: id={payment.id}")
 
+        # Assign package
+        package = Package.objects.filter(code=payment.plan_id).first()
+
+        if not package:
+            logger.error(f"❌ No package found for plan_id={payment.plan_id}")
+            return JsonResponse({"status": "error", "message": "Package not found"})
+
+        #customer.package = package
+
         # 🔥 4. Activate user
         customer = payment.customer
+        customer.package = package
         customer.is_active = True
         customer.expiry_date = timezone.now() + timedelta(days=customer.package.duration_days)
         customer.save()
