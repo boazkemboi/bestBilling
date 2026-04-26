@@ -1,5 +1,5 @@
 from django.urls import path
-from .mikrotik import test_mikrotik_connection
+#from .mikrotik import test_mikrotik_connection
 from .views import (mpesa_callback, hotspot_login,
                     authenticate_user, grant, verify,
                     redeem_voucher, redeem_mpesa_code,
@@ -31,5 +31,5 @@ urlpatterns = [
     path('mikrotik/', mikrotik_dashboard, name='mikrotik_dashboard'),
     #path('check-mikrotik-ssh/', mikrotik_status_via_ssh, name='mikrotik_status_via_sshexit'),
     #path('mikrotik-ssh/', mikrotik_dashboard_ssh, name='mikrotik_dashboard_ssh'),
-    path('test-mikrotik/', test_mikrotik_connection, name='test_mikrotik'),
+    #path('test-mikrotik/', test_mikrotik_connection, name='test_mikrotik'),
 ]
