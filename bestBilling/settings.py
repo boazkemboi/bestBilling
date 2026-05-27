@@ -23,15 +23,22 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 SECRET_KEY = 'django-insecure-8u+jt&p=5len4b+wq+2a_njbskm_cjnyhr*$ld&)5&a+l&-!rk'
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True #True or False
+DEBUG = False #True or False
 
 ALLOWED_HOSTS = [
     'bestcharge.pythonanywhere.com',
     '6a13-154-159-238-136.ngrok-free.app',
     '7cfa-102-68-77-246.ngrok-free.app',
     '127.0.0.1',
-    'a150-102-68-77-246.ngrok-free.app'
+    'a150-102-68-77-246.ngrok-free.app',
+    '13.48.44.50',
+    'bestallies.top',
+    'www.bestallies.top',
+    '10.10.10.1'
 ]
+
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+
 
 CSRF_TRUSTED_ORIGINS = [
     "http://127.0.0.1:8000",
@@ -39,6 +46,12 @@ CSRF_TRUSTED_ORIGINS = [
     "https://a150-102-68-77-246.ngrok-free.app",
     "https://bestcharge.pythonanywhere.com/",
     "http://192.168.1.1",
+    "https://bestallies.top/",
+    "https://www.bestallies.top/",
+    "https://10.10.10.2",
+    "http://10.10.10.2",
+    "http://10.10.10.1",
+    "https://10.10.10.1",
     "http://192.168.88.1",  # Your MikroTik hotspot gateway IP
 ]
 
@@ -48,7 +61,11 @@ CORS_ALLOWED_ORIGINS = [
     "http://192.168.x.x",  # Your MikroTik hotspot gateway IP
     "https://bestcharge.pythonanywhere.com",
     "https://a150-102-68-77-246.ngrok-free.app",
-    "http://bestallies.hotspot"
+    "http://bestallies.hotspot",
+    "https://bestallies.top",
+    "https://www.bestallies.top",
+    "http://10.10.10.1",
+    "https://10.10.10.1",
 ]
 
 CORS_ALLOW_CREDENTIALS = True
@@ -147,7 +164,8 @@ USE_TZ = True
 # Static files (CSS, JavaScript, Images)
 # https://docs.djangoproject.com/en/4.2/howto/static-files/
 
-STATIC_URL = 'static/'
+STATIC_URL = '/static/'
+STATIC_ROOT = BASE_DIR / 'staticfiles'
 
 # Default primary key field type
 # https://docs.djangoproject.com/en/4.2/ref/settings/#default-auto-field
@@ -158,7 +176,7 @@ CONSUMER_KEY = "laFKCT5jCAReUA3jEqH9sIOHrhlBE3ifAG0SLoFA9fMnzOIV"
 CONSUMER_SECRET = "nMsOyUeGjfrxNckxwGUwR8BpOhYhp6KdpSPYGdfHoAbcQhHbnugjPXpyktcYRIHA"
 MPESA_SHORTCODE = "4976224"
 MPESA_PASSKEY = "7c93ab6d4e9c2407521623eda425286ca3044a4989fc95ce8f0d8532750db321"
-MPESA_CALLBACK_URL= "https://a150-102-68-77-246.ngrok-free.app/api/mpesa/callback/"
+MPESA_CALLBACK_URL= "https://bestallies.top/api/mpesa/callback/"
 MPESA_INITIATOR = "bestallies"
 #MPESA_SECURITY_CREDENTIAL = "Best254Tech"
 MPESA_INITIATOR_PASSWORD = '254BestAllies123!!'
@@ -166,9 +184,9 @@ MPESA_SECURITY_CREDENTIAL = 'Vrx2PP3I+KWbQPqMrAzyI26h3LmWEPa3RhD4tRjF0PO1ljAwOxH
 BASE_URL = "https://api.safaricom.co.ke"  # or "sandbox"
 
 # MikroTik Configuration
-MIKROTIK_HOST = "192.168.1.1"  # Your MikroTik IP
-MIKROTIK_USERNAME = "admin"
-MIKROTIK_PASSWORD = "11227711"
+MIKROTIK_HOST = "10.10.10.1"  # Your MikroTik IP
+MIKROTIK_USERNAME = "api"
+MIKROTIK_PASSWORD = "1234"
 MIKROTIK_PORT = 8728  # API Port
 MIKROTIK_USE_SSL = False
 
@@ -181,8 +199,8 @@ MIKROTIK_ROUTER_ID = 2
 import os
 
 MIKROTIK_CONFIG = {
-    'host': '154.159.238.89',
-    'ssh_user': 'fela',
+    'host': '10.10.10.0',
+    'ssh_user': 'api',
     'ssh_password': os.getenv('1234'),  # From environment variable
     'tunnel_port': 8728
 }

@@ -1,6 +1,6 @@
 import routeros_api
 
-ROUTER_IP = "10.200.179.125"
+ROUTER_IP = "10.10.10.2"
 USERNAME = "admin"
 PASSWORD = "11227711"
 PORT = 8728

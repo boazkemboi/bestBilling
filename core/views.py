@@ -638,8 +638,8 @@ def mikrotik_dashboard(request):
 
 @require_http_methods(["GET"])
 def mikrotik_status(request):
-    MIKROTIK_HOST = "154.159.238.89"
-    MIKROTIK_USERNAME = "fela"
+    MIKROTIK_HOST = "10.10.10.2"
+    MIKROTIK_USERNAME = "api"
     MIKROTIK_PASSWORD = "1234"
     MIKROTIK_PORT = 8728
 
