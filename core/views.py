@@ -107,7 +107,7 @@ def mpesa_callback(request):
         customer = payment.customer
         customer.package = package
         customer.is_active = True
-        customer.expiry_date = timezone.now() + timedelta(days=customer.package.duration_days)
+        customer.expiry_date = timezone.now() + customer.package.duration
         customer.save()
 
         logger.error(f"✅  User package  activated    : id={payment.id}")
@@ -300,7 +300,7 @@ def verify(request):
                     duration_days = 1
 
                 customer.is_active = True
-                customer.expiry_date = timezone.now() + timedelta(days=duration_days)
+                customer.expiry_date = timezone.now() + package.duration
                 customer.save()
 
                 try:
@@ -540,7 +540,7 @@ def redeem_mpesa_code(request):
 
         # 🔥 4. Activate user
         customer.is_active = True
-        customer.expiry_date = timezone.now() + timedelta(days=customer.package.duration_days)
+        customer.expiry_date = timezone.now() + package.duration
         customer.save()
 
         username = customer.username
