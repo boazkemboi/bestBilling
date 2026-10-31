@@ -34,7 +34,8 @@ ALLOWED_HOSTS = [
     '13.48.44.50',
     'bestallies.top',
     'www.bestallies.top',
-    '10.10.10.1'
+    '10.10.10.1',
+    'unprecluded-williemae-inedited.ngrok-free.dev',
 ]
 
 SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
