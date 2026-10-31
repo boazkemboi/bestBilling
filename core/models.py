@@ -1,4 +1,5 @@
 from django.db import models
+from datetime import timedelta
 
 # =========================
 # PACKAGE / PLANS
@@ -8,7 +9,6 @@ class Package(models.Model):
     price = models.DecimalField(max_digits=8, decimal_places=2)
 
     speed = models.CharField(max_length=50, blank=True, null=True)
-    duration_days = models.IntegerField(default=1)
     duration = models.DurationField(default=timedelta(days=1))
 
     # Optional: helps avoid frontend ID confusion
