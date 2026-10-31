@@ -9,6 +9,7 @@ class Package(models.Model):
 
     speed = models.CharField(max_length=50, blank=True, null=True)
     duration_days = models.IntegerField(default=1)
+    duration = models.DurationField(default=timedelta(days=1))
 
     # Optional: helps avoid frontend ID confusion
     code = models.CharField(max_length=20, unique=True, blank=True, null=True)
