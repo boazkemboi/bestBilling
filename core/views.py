@@ -107,7 +107,7 @@ def mpesa_callback(request):
         customer = payment.customer
         customer.package = package
         customer.is_active = True
-        customer.expiry_date = timezone.now() + customer.package.duration
+        customer.expiry_date = timezone.now() + timedelta(hours=customer.package.duration_days)
         customer.save()
 
         logger.error(f"✅  User package  activated    : id={payment.id}")
@@ -294,13 +294,13 @@ def verify(request):
 
                 try:
                     package = Package.objects.get(id=payment.plan_id)
-                    duration_days = getattr(package, 'duration_days', 1)
+                    duration_hours = getattr(package, 'duration_days', 24)
                 except Package.DoesNotExist:
                     logger.error("⚠️ PACKAGE NOT FOUND, USING 1 DAY")
                     duration_days = 1
 
                 customer.is_active = True
-                customer.expiry_date = timezone.now() + package.duration
+                customer.expiry_date = timezone.now() + timedelta(hours=duration_hours)
                 customer.save()
 
                 try:
@@ -540,7 +540,7 @@ def redeem_mpesa_code(request):
 
         # 🔥 4. Activate user
         customer.is_active = True
-        customer.expiry_date = timezone.now() + package.duration
+        customer.expiry_date = timezone.now() + timedelta(hours=customer.package.duration_days)
         customer.save()
 
         username = customer.username
