@@ -11,10 +11,13 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 """
 
 from pathlib import Path
+import os
+from dotenv import load_dotenv
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+load_dotenv(BASE_DIR / ".env")
 
 # Quick-start development settings - unsuitable for production
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
@@ -54,6 +57,7 @@ CSRF_TRUSTED_ORIGINS = [
     "http://10.10.10.1",
     "https://10.10.10.1",
     "http://192.168.88.1",  # Your MikroTik hotspot gateway IP
+    "https://unprecluded-williemae-inedited.ngrok-free.dev",
 ]
 
 # CORS & Hotspot Settings
@@ -67,6 +71,7 @@ CORS_ALLOWED_ORIGINS = [
     "https://www.bestallies.top",
     "http://10.10.10.1",
     "https://10.10.10.1",
+    "https://unprecluded-williemae-inedited.ngrok-free.dev",
 ]
 
 CORS_ALLOW_CREDENTIALS = True

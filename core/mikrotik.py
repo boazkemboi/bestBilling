@@ -1,142 +1,112 @@
+"""
+Hotspot helpers for MikroTik. Full replacement for your mikrotik.py.
+Connection settings now live in mikrotik_pppoe.py (read from environment variables):
+    MIKROTIK_HOST, MIKROTIK_USER, MIKROTIK_PASSWORD, MIKROTIK_PORT
+"""
+import logging
+
 import routeros_api
 
-ROUTER_IP = "10.10.10.2"
-USERNAME = "admin"
-PASSWORD = "11227711"
-PORT = 8728
+from .mikrotik_pppoe import (
+    ROUTER_HOST, ROUTER_USER, ROUTER_PASS, ROUTER_PORT, router_api,
+)
+
+logger = logging.getLogger(__name__)
 
 
-# -------------------------
-# CONNECT TO MIKROTIK
-# -------------------------
+# Kept only for backward compatibility with any code that still imports it.
+# NOTE: this leaves the connection open; prefer `with router_api() as api:`.
 def get_connection():
     try:
-        connection = routeros_api.RouterOsApiPool(
-            ROUTER_IP,
-            username=USERNAME,
-            password=PASSWORD,
-            port=PORT,
-            plaintext_login=True,
+        pool = routeros_api.RouterOsApiPool(
+            ROUTER_HOST, username=ROUTER_USER, password=ROUTER_PASS,
+            port=ROUTER_PORT, plaintext_login=True,
         )
-        return connection.get_api()
+        return pool.get_api()
     except Exception as e:
-        print(f"[MIKROTIK ERROR] Connection failed: {e}")
+        logger.error("[MIKROTIK] Connection failed: %s", e)
         return None
 
 
-# -------------------------
-# CHECK IF USER EXISTS
-# -------------------------
+def _find_user(users, username):
+    found = users.get(name=username)
+    return found[0] if found else None
+
+
+def _kick_hotspot(api, username):
+    """Drop the live hotspot session so a disable takes effect immediately."""
+    active = api.get_resource("/ip/hotspot/active")
+    for session in active.get(user=username):
+        active.remove(id=session["id"])
+
+
 def hotspot_user_exists(username):
-    api = get_connection()
-    if not api:
-        print("[MIKROTIK] Skipped check user")
-        return False
-
     try:
-        users = api.get_resource('/ip/hotspot/user')
-        user_list = users.get(name=username)
-        return len(user_list) > 0
+        with router_api() as api:
+            return _find_user(api.get_resource("/ip/hotspot/user"), username) is not None
     except Exception as e:
-        print(f"[MIKROTIK ERROR] hotspot_user_exists: {e}")
+        logger.error("[MIKROTIK] hotspot_user_exists: %s", e)
         return False
 
 
-# -------------------------
-# CREATE USER
-# -------------------------
 def create_user(username, password, profile="default"):
-    api = get_connection()
-    if not api:
-        print("[MIKROTIK] Skipped create_user")
-        return False
-
+    """Create the hotspot user, or update password/profile and enable if it exists."""
     try:
-        users = api.get_resource('/ip/hotspot/user')
+        with router_api() as api:
+            users = api.get_resource("/ip/hotspot/user")
+            existing = _find_user(users, username)
 
-        # avoid duplicate creation
-        if hotspot_user_exists(username):
-            print(f"[MIKROTIK] User {username} already exists")
+            if existing:
+                users.set(
+                    id=existing["id"],
+                    password=str(password),
+                    profile=profile,
+                    disabled="no",
+                )
+                logger.info("[MIKROTIK] User %s updated", username)
+                return True
+
+            users.add(
+                name=str(username),
+                password=str(password),
+                profile=profile,
+                disabled="no",
+            )
+            logger.info("[MIKROTIK] User %s created", username)
             return True
-        
-        users.add(
-            name=str(username),
-            password=str(password),
-            profile="default",
-            disabled="false"
-        )
-
-        print(f"[MIKROTIK] User {username} created")
-        return True
-
     except Exception as e:
-        print(f"[MIKROTIK ERROR] create_user: {e}")
+        logger.error("[MIKROTIK] create_user: %s", e)
         return False
 
 
-# -------------------------
-# ENABLE USER
-# -------------------------
 def enable_user(username, router_id=None):
-    api = get_connection()
-    if not api:
-        print("[MIKROTIK] Skipped enable_user")
-        return False
-
     try:
-        users = api.get_resource('/ip/hotspot/user')
-        user_list = users.get(name=username)
-
-        if not user_list:
-            print(f"[MIKROTIK] User {username} not found")
-            return False
-
-        user_id = user_list[0]['id']
-
-        users.set(
-            id=user_id,
-            disabled="false"
-        )
-
-        print(f"[MIKROTIK] User {username} enabled (router {router_id})")
-        return True
-
+        with router_api() as api:
+            users = api.get_resource("/ip/hotspot/user")
+            existing = _find_user(users, username)
+            if not existing:
+                logger.warning("[MIKROTIK] User %s not found", username)
+                return False
+            users.set(id=existing["id"], disabled="no")
+            logger.info("[MIKROTIK] User %s enabled", username)
+            return True
     except Exception as e:
-        print(f"[MIKROTIK ERROR] enable_user: {e}")
+        logger.error("[MIKROTIK] enable_user: %s", e)
         return False
 
 
-# -------------------------
-# DISABLE USER
-# -------------------------
-def disable_user(username):
-    api = get_connection()
-    if not api:
-        print("[MIKROTIK] Skipped disable_user")
-        return False
-
+def disable_user(username, router_id=None):
     try:
-        users = api.get_resource('/ip/hotspot/user')
-        user_list = users.get(name=username)
-
-        if not user_list:
-            print(f"[MIKROTIK] User {username} not found")
-            return False
-
-        user_id = user_list[0]['id']
-
-        users.set(
-            id=user_id,
-            disabled="true"
-        )
-
-        print(f"[MIKROTIK] User {username} disabled")
-        return True
-
+        with router_api() as api:
+            users = api.get_resource("/ip/hotspot/user")
+            existing = _find_user(users, username)
+            if not existing:
+                logger.warning("[MIKROTIK] User %s not found", username)
+                return False
+            users.set(id=existing["id"], disabled="yes")
+            _kick_hotspot(api, username)
+            logger.info("[MIKROTIK] User %s disabled", username)
+            return True
     except Exception as e:
-        print(f"[MIKROTIK ERROR] disable_user: {e}")
+        logger.error("[MIKROTIK] disable_user: %s", e)
         return False
-
-
-#test on ngrok
-
