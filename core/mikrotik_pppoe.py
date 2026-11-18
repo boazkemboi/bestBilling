@@ -12,20 +12,17 @@ from contextlib import contextmanager
 import routeros_api
 
 logger = logging.getLogger(__name__)
-"""
-ROUTER_HOST = os.environ.get("MIKROTIK_HOST", "10.10.10.2")
-ROUTER_USER = os.environ.get("MIKROTIK_USER", "admin")
-ROUTER_PASS = os.environ.get("MIKROTIK_PASSWORD", "11227711")
-ROUTER_PORT = int(os.environ.get("MIKROTIK_PORT", "8728"))
-"""
+
 ROUTER_HOST = os.getenv("MIKROTIK_HOST", "10.10.10.2")
 ROUTER_USER = os.getenv("MIKROTIK_USER", "admin")
-ROUTER_PASS = os.getenv("MIKROTIK_PASSWORD", "11227711")
+ROUTER_PASS = os.getenv("MIKROTIK_PASSWORD")
 ROUTER_PORT = int(os.getenv("MIKROTIK_PORT", "8728"))
 
 @contextmanager
 def router_api():
     """Open a connection and ALWAYS close it (your get_connection() never closes the pool)."""
+    if not ROUTER_PASS:
+        raise ValueError("MIKROTIK_PASSWORD is not configured")
     pool = routeros_api.RouterOsApiPool(
         ROUTER_HOST,
         username=ROUTER_USER,
