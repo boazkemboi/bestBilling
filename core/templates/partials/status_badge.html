@@ -1,0 +1,10 @@
+{# Usage: {% include "partials/status_badge.html" with status=payment.status %} #}
+{% if status == "completed" or status == "succeeded" or status == "active" or status == "success" %}
+<span class="ba-badge ba-badge-success">{{ label|default:status|capfirst }}</span>
+{% elif status == "pending" %}
+<span class="ba-badge ba-badge-warning">{{ label|default:status|capfirst }}</span>
+{% elif status == "failed" or status == "expired" %}
+<span class="ba-badge ba-badge-danger">{{ label|default:status|capfirst }}</span>
+{% else %}
+<span class="ba-badge ba-badge-muted">{{ label|default:status|default:"Unknown"|capfirst }}</span>
+{% endif %}

@@ -1,0 +1,27 @@
+{% load ba_extras %}
+<div class="col-md-6 col-lg-4">
+  <div class="ba-card h-100 d-flex flex-column">
+    <div class="ba-card-body flex-grow-1">
+      <div class="d-flex justify-content-between align-items-start gap-2">
+        <h3 class="h5 mb-0">{{ pkg.name }}</h3>
+        <span class="ba-badge ba-badge-success">Available</span>
+      </div>
+      <div class="my-3">
+        <span class="text-muted small">KES</span>
+        <span class="display-6 fw-bold">{{ pkg.price|floatformat:"-2" }}</span>
+      </div>
+      <ul class="list-unstyled mb-0">
+        {% if pkg.speed %}<li class="mb-1"><i class="bi bi-speedometer2 me-2"></i>{{ pkg.speed }}</li>{% endif %}
+        {% if pkg.duration|human_duration %}<li class="mb-1"><i class="bi bi-clock me-2"></i>Valid for {{ pkg.duration|human_duration }}</li>{% endif %}
+        <li><i class="bi bi-hdd-network me-2"></i>{{ pkg.get_service_type_display }}</li>
+      </ul>
+    </div>
+    <div class="ba-card-body border-top">
+      {% if pkg.service_type == "pppoe" %}
+        <a class="btn btn-ba w-100" href="{% url 'site:contact' %}">Get connected</a>
+      {% else %}
+        <p class="small text-muted mb-0"><i class="bi bi-info-circle me-1"></i>Connect to the hotspot and choose this package on the login page.</p>
+      {% endif %}
+    </div>
+  </div>
+</div>

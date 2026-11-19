@@ -52,74 +52,143 @@ def _credentials(customer):
 def home(request):
     return HttpResponse("ISP Billing System is Running 🚀")
 
+def pppoe_purchase(request):
+    customer = Customer.objects.filter(
+        account_number="BWM5CJBA",
+        service_type="pppoe"
+    ).first()
+
+    if not customer:
+        return HttpResponse("PPPoE account not found.", status=404)
+
+    package = Package.objects.filter(
+        id=7,
+        service_type="pppoe",
+        is_active=True
+    ).first()
+
+    if not package:
+        return HttpResponse("PPPoE package unavailable.", status=404)
+
+    return render(request, "pppoe_purchase.html", {
+        "customer": customer,
+        "package": package,
+    })
 
 # ===== M-PESA CALLBACK =====
 
 @csrf_exempt
 @require_http_methods(["POST"])
 def mpesa_callback(request):
-    # Always ACK Safaricom with this shape. Never put credentials in this response.
+    # Always acknowledge Safaricom without exposing customer credentials.
     ack = JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
-    customer = None
 
     try:
-        logger.info("M-Pesa callback RAW: %s", request.body)
         data = json.loads(request.body.decode("utf-8"))
         result = data.get("Body", {}).get("stkCallback", {})
+
         result_code = result.get("ResultCode")
         checkout_id = result.get("CheckoutRequestID")
 
+        if not checkout_id:
+            logger.warning("M-Pesa callback missing CheckoutRequestID")
+            return ack
+
+        # Payment failed: record failure, but do not activate the customer.
         if result_code != 0:
-            logger.warning("M-Pesa FAILED: %s", result)
             Payment.objects.filter(
-                checkout_request_id=checkout_id, status="pending"
-            ).update(status="failed")
+                checkout_request_id=checkout_id,
+                status="pending",
+            ).update(
+                status="failed",
+                router_sync_status="not_required",
+            )
+            logger.warning("M-Pesa payment failed for checkout_id=%s", checkout_id)
             return ack
 
         items = result.get("CallbackMetadata", {}).get("Item", [])
         receipt = next(
-            (i.get("Value") for i in items if i.get("Name") == "MpesaReceiptNumber"), None
+            (
+                item.get("Value")
+                for item in items
+                if item.get("Name") == "MpesaReceiptNumber"
+            ),
+            None,
         )
 
+        payment_id = None
+        customer = None
+
+        # Complete payment and activate customer exactly once.
         with transaction.atomic():
             payment = (
                 Payment.objects.select_for_update()
-                .select_related("customer")
-                .filter(checkout_request_id=checkout_id, status="pending")
+                .select_related("customer", "package")
+                .filter(
+                    checkout_request_id=checkout_id,
+                    status="pending",
+                )
                 .first()
             )
+
             if not payment:
-                # Duplicate / retried callback, or unknown id: nothing to do.
-                logger.warning("No pending payment for checkout_id=%s", checkout_id)
+                logger.info(
+                    "Duplicate or unknown callback: checkout_id=%s",
+                    checkout_id,
+                )
                 return ack
 
-            # Money is received, so record it first no matter what happens next.
             payment.status = "completed"
             payment.mpesa_code = receipt
             payment.completed_at = timezone.now()
-            payment.save()
+            payment.save(
+                update_fields=["status", "mpesa_code", "completed_at"]
+            )
 
-            package = Package.objects.filter(id=payment.plan_id).first()
+            package = payment.package
+
             if not package:
                 logger.error(
-                    "Payment %s completed but package %s missing: MANUAL FIX NEEDED",
-                    payment.id, payment.plan_id,
+                    "Payment %s completed but has no package. Manual intervention required.",
+                    payment.id,
                 )
                 return ack
 
             customer = activate_customer(payment.customer, package)
+            payment_id = payment.id
 
-        # Router I/O happens outside the DB transaction.
-        if sync_customer_to_router(customer):
-            logger.info("Router synced for %s (%s)", customer.username, customer.service_type)
+        # The transaction has committed. Now synchronize either service type.
+        try:
+            synced = sync_customer_to_router(customer)
+        except Exception:
+            logger.exception(
+                "Router synchronization raised an exception for payment %s",
+                payment_id,
+            )
+            synced = False
+
+        sync_status = "succeeded" if synced else "failed"
+
+        Payment.objects.filter(
+            id=payment_id,
+            status="completed",
+        ).update(router_sync_status=sync_status)
+
+        if synced:
+            logger.info(
+                "Router synchronization succeeded for payment %s",
+                payment_id,
+            )
         else:
-            logger.error("Router sync FAILED for customer id=%s: retry needed", customer.id)
+            logger.error(
+                "Router synchronization failed for payment %s; retry required",
+                payment_id,
+            )
 
     except Exception:
-        logger.exception("M-Pesa callback error")
+        logger.exception("M-Pesa callback processing error")
 
     return ack
-
 
 # ===== GRANT: initiate payment =====
 
@@ -198,9 +267,10 @@ def grant(request):
         Payment.objects.create(
             customer=customer,
             amount=package.price,
-            plan_id=package.id,  # always the real PK, so the callback can find it
+            package=package,
             router_id=customer.router_id,
             status="pending",
+	    router_sync_status="pending",
             checkout_request_id=checkout_id,
         )
 
@@ -278,15 +348,13 @@ def verify(request):
 
 
 # ===== DEACTIVATE EXPIRED (hotspot + PPPoE) =====
-# Optional protection: set CRON_SECRET in settings.py and call with header
-#   X-Cron-Secret: <value>
-# If CRON_SECRET is not set, behaviour is unchanged (open), so you can test on ngrok.
+# Protected endpoint: POST requests must include the X-Cron-Secret header.
 
 @csrf_exempt
 @require_http_methods(["POST"])
 def deactivate_expired(request):
     secret = getattr(settings, "CRON_SECRET", None)
-    if secret and request.headers.get("X-Cron-Secret") != secret:
+    if not secret or request.headers.get("X-Cron-Secret") != secret:
         return JsonResponse({"status": "error", "message": "Forbidden"}, status=403)
 
     try:

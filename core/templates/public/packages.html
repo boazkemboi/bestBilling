@@ -1,0 +1,30 @@
+{% extends "base/base_site.html" %}
+{% block title %}Packages | {{ brand.name }}{% endblock %}
+{% block content %}
+<section class="ba-hero" style="padding:3rem 0 2.5rem">
+  <div class="container"><h1 class="mb-2">Internet packages</h1>
+  <p class="lead mb-0">Choose the service that suits you.</p></div>
+</section>
+<section class="ba-section">
+  <div class="container">
+    <ul class="nav nav-pills mb-4" role="tablist">
+      <li class="nav-item" role="presentation"><button class="nav-link active" data-bs-toggle="pill" data-bs-target="#tab-hotspot" type="button" role="tab">Hotspot</button></li>
+      <li class="nav-item" role="presentation"><button class="nav-link" data-bs-toggle="pill" data-bs-target="#tab-pppoe" type="button" role="tab">PPPoE</button></li>
+    </ul>
+    <div class="tab-content">
+      <div class="tab-pane fade show active" id="tab-hotspot" role="tabpanel">
+        <div class="row g-3">
+          {% for pkg in hotspot_packages %}{% include "partials/package_card.html" %}
+          {% empty %}<div class="col-12"><div class="ba-card ba-empty"><i class="bi bi-wifi"></i>No hotspot packages are available right now.</div></div>{% endfor %}
+        </div>
+      </div>
+      <div class="tab-pane fade" id="tab-pppoe" role="tabpanel">
+        <div class="row g-3">
+          {% for pkg in pppoe_packages %}{% include "partials/package_card.html" %}
+          {% empty %}<div class="col-12"><div class="ba-card ba-empty"><i class="bi bi-router"></i>No PPPoE packages are available right now.</div></div>{% endfor %}
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -1,0 +1,60 @@
+<footer class="ba-footer">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-md-5">
+        <div class="h5 text-white mb-2">
+          <i class="bi bi-wifi me-2"></i>{{ brand.name }}
+        </div>
+        <p class="small mb-0">{{ brand.tagline }}</p>
+      </div>
+
+      <div class="col-6 col-md-3">
+        <div class="text-white fw-semibold mb-2">Explore</div>
+        <ul class="list-unstyled small mb-0">
+          <li><a href="{% url 'site:home' %}">Home</a></li>
+          <li><a href="{% url 'site:packages' %}">Packages</a></li>
+          <li><a href="{% url 'site:services' %}">Services</a></li>
+          <li><a href="{% url 'site:about' %}">About</a></li>
+          <li><a href="{% url 'site:contact' %}">Contact</a></li>
+        </ul>
+      </div>
+
+      <div class="col-6 col-md-4">
+        <div class="text-white fw-semibold mb-2">Contact & Support</div>
+        <ul class="list-unstyled small mb-0">
+          {% if brand.contact_phone %}
+          <li class="mb-2">
+            <i class="bi bi-whatsapp me-2"></i>
+            <a href="https://wa.me/254726096491"
+               target="_blank" rel="noopener noreferrer">
+              {{ brand.contact_phone }}
+            </a>
+          </li>
+          {% endif %}
+
+          {% if brand.contact_email %}
+          <li class="mb-2">
+            <i class="bi bi-envelope me-2"></i>
+            <a href="mailto:{{ brand.contact_email }}">
+              {{ brand.contact_email }}
+            </a>
+          </li>
+          {% endif %}
+
+          <li class="mt-2">
+            <a href="{% url 'site:contact' %}">Contact us</a>
+          </li>
+          <li class="mt-2">
+            <a href="{% url 'admin:login' %}">Staff login</a>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <hr class="border-secondary my-4">
+
+    <div class="small">
+      &copy; {% now "Y" %} {{ brand.name }}. All rights reserved.
+    </div>
+  </div>
+</footer>

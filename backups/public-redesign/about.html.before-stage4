@@ -1,0 +1,14 @@
+{% extends "base/base_site.html" %}
+{% block title %}About | {{ brand.name }}{% endblock %}
+{% block content %}
+<section class="ba-hero" style="padding:3rem 0 2.5rem">
+  <div class="container"><h1 class="mb-2">About {{ brand.name }}</h1></div>
+</section>
+<section class="ba-section">
+  <div class="container" style="max-width:820px">
+    <p class="lead">{{ brand.name }} provides internet access through Wi-Fi hotspots and PPPoE connections, with simple M-Pesa payments and automatic account management.</p>
+    <p>We focus on straightforward subscriptions: choose a package, pay, and get connected. When a package expires the account is disabled automatically, and renewals are quick to complete.</p>
+    <a class="btn btn-ba" href="{% url 'site:contact' %}">Get in touch</a>
+  </div>
+</section>
+{% endblock %}

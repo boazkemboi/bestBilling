@@ -1,0 +1,23 @@
+{% extends "base/base_site.html" %}
+{% block title %}Contact | {{ brand.name }}{% endblock %}
+{% block content %}
+<section class="ba-hero" style="padding:3rem 0 2.5rem">
+  <div class="container"><h1 class="mb-2">Contact &amp; support</h1><p class="lead mb-0">We're here to help.</p></div>
+</section>
+<section class="ba-section">
+  <div class="container" style="max-width:720px">
+    <div class="ba-card"><div class="ba-card-body">
+      {% if brand.contact_phone or brand.contact_email or brand.address %}
+      <ul class="list-unstyled mb-0">
+        {% if brand.contact_phone %}<li class="mb-2"><i class="bi bi-telephone me-2"></i>{{ brand.contact_phone }}</li>{% endif %}
+        {% if brand.contact_email %}<li class="mb-2"><i class="bi bi-envelope me-2"></i>{{ brand.contact_email }}</li>{% endif %}
+        {% if brand.address %}<li><i class="bi bi-geo-alt me-2"></i>{{ brand.address }}</li>{% endif %}
+      </ul>
+      {% else %}
+      <div class="ba-empty"><i class="bi bi-headset"></i>Our contact details will be published here soon.</div>
+      {% endif %}
+    </div></div>
+    <p class="small text-muted mt-3">For PPPoE registration or payment problems, have your account number and M-Pesa receipt ready.</p>
+  </div>
+</section>
+{% endblock %}

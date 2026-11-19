@@ -6,7 +6,7 @@ from django.db import migrations, models
 class Migration(migrations.Migration):
 
     dependencies = [
-        ('core', '0007_alter_customer_password'),
+        ('core', '0008_remove_package_duration_days_remove_payment_plan_id_and_more'),
     ]
 
     operations = [

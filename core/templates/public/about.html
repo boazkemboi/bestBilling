@@ -1,0 +1,396 @@
+{% extends "base/base_site.html" %}
+
+{% block title %}About Us | {{ brand.name }}{% endblock %}
+
+{% block meta_description %}
+Learn about {{ brand.name }}, an integrated technology solutions provider delivering connectivity, security, networking, software and IT support.
+{% endblock %}
+
+{% block content %}
+
+<!-- HERO -->
+<section class="ba-hero">
+  <div class="container py-5">
+    <div class="row align-items-center g-4">
+      <div class="col-lg-8">
+        <span class="ba-badge ba-badge-muted mb-3">ABOUT US</span>
+        <h1 class="display-5 fw-bold mb-3">
+          Technology solutions built around your needs.
+        </h1>
+        <p class="lead mb-4">
+          We bring connectivity, security, networking and digital solutions
+          together to help people and organisations make technology work better.
+        </p>
+        <a href="{% url 'site:contact' %}" class="btn btn-ba btn-lg">
+          Talk to our team
+          <i class="bi bi-arrow-right ms-2"></i>
+        </a>
+      </div>
+      <div class="col-lg-4">
+        <div class="ba-card p-4 h-100">
+          <span class="ba-icon mb-3">
+            <i class="bi bi-cpu"></i>
+          </span>
+          <h2 class="h4">One technology partner</h2>
+          <p class="text-muted mb-0">
+            From reliable connectivity and secure environments to practical
+            software and IT support, we help bring essential technology
+            solutions together.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WHO WE ARE -->
+<section class="ba-section">
+  <div class="container">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-5">
+        <span class="ba-badge ba-badge-muted mb-3">WHO WE ARE</span>
+        <h2 class="display-6 fw-bold mb-3">
+          Making technology practical and accessible.
+        </h2>
+      </div>
+      <div class="col-lg-7">
+        <p class="lead">
+          {{ brand.name }} is a technology solutions provider focused on
+          helping homes, businesses, schools and organisations meet their
+          everyday technology needs.
+        </p>
+        <p class="text-muted">
+          We work across internet connectivity, electronic security,
+          networking infrastructure, computer support and software solutions.
+          Our focus is on understanding what each customer needs and delivering
+          practical solutions that serve a clear purpose.
+        </p>
+        <p class="text-muted mb-0">
+          Whether the requirement is a reliable internet connection, a more
+          secure premises, a functional computer network or a digital system,
+          we approach each need with attention to its intended use.
+        </p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- OUR APPROACH -->
+<section class="ba-section bg-light">
+  <div class="container">
+    <div class="ba-section-heading text-center mx-auto mb-5">
+      <span class="ba-badge ba-badge-muted mb-3">OUR APPROACH</span>
+      <h2 class="display-6 fw-bold">A practical approach to every project.</h2>
+      <p class="text-muted">
+        We focus on understanding the requirement and delivering a solution
+        that makes sense.
+      </p>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-md-6 col-lg-3">
+        <div class="ba-card h-100">
+          <div class="ba-card-body p-4">
+            <span class="ba-icon mb-3">
+              <i class="bi bi-chat-square-text"></i>
+            </span>
+            <h3 class="h5">01. Understand</h3>
+            <p class="text-muted mb-0">
+              Listen to your needs, challenges and the outcome you want to achieve.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6 col-lg-3">
+        <div class="ba-card h-100">
+          <div class="ba-card-body p-4">
+            <span class="ba-icon mb-3">
+              <i class="bi bi-lightbulb"></i>
+            </span>
+            <h3 class="h5">02. Recommend</h3>
+            <p class="text-muted mb-0">
+              Identify suitable technologies and practical ways to address
+              your requirements.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6 col-lg-3">
+        <div class="ba-card h-100">
+          <div class="ba-card-body p-4">
+            <span class="ba-icon mb-3">
+              <i class="bi bi-tools"></i>
+            </span>
+            <h3 class="h5">03. Implement</h3>
+            <p class="text-muted mb-0">
+              Put the agreed solution in place with attention to functionality
+              and usability.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6 col-lg-3">
+        <div class="ba-card h-100">
+          <div class="ba-card-body p-4">
+            <span class="ba-icon mb-3">
+              <i class="bi bi-headset"></i>
+            </span>
+            <h3 class="h5">04. Support</h3>
+            <p class="text-muted mb-0">
+              Provide assistance and maintenance to help keep technology
+              working as intended.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- WHAT WE DO -->
+<section class="ba-section">
+  <div class="container">
+    <div class="ba-section-heading mb-5">
+      <span class="ba-badge ba-badge-muted mb-3">WHAT WE DO</span>
+      <h2 class="display-6 fw-bold">Connected solutions. Multiple capabilities.</h2>
+      <p class="text-muted">
+        Our services cover the technology needs that keep homes, workplaces
+        and organisations connected, secure and productive.
+      </p>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-md-6 col-lg-4">
+        <div class="ba-card h-100">
+          <div class="ba-card-body p-4">
+            <i class="bi bi-wifi fs-2 mb-3 d-block"></i>
+            <h3 class="h5">Internet & Connectivity</h3>
+            <p class="text-muted mb-0">
+              Internet access, Wi-Fi hotspot solutions and PPPoE connectivity.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6 col-lg-4">
+        <div class="ba-card h-100">
+          <div class="ba-card-body p-4">
+            <i class="bi bi-camera-video fs-2 mb-3 d-block"></i>
+            <h3 class="h5">CCTV & Security</h3>
+            <p class="text-muted mb-0">
+              Surveillance and security systems for homes and business premises.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6 col-lg-4">
+        <div class="ba-card h-100">
+          <div class="ba-card-body p-4">
+            <i class="bi bi-diagram-3 fs-2 mb-3 d-block"></i>
+            <h3 class="h5">Networking Infrastructure</h3>
+            <p class="text-muted mb-0">
+              Network installation, configuration and infrastructure support.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6 col-lg-4">
+        <div class="ba-card h-100">
+          <div class="ba-card-body p-4">
+            <i class="bi bi-pc-display fs-2 mb-3 d-block"></i>
+            <h3 class="h5">Computer & IT Support</h3>
+            <p class="text-muted mb-0">
+              Computer setup, troubleshooting, software installation and
+              technical assistance.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6 col-lg-4">
+        <div class="ba-card h-100">
+          <div class="ba-card-body p-4">
+            <i class="bi bi-code-slash fs-2 mb-3 d-block"></i>
+            <h3 class="h5">Software & Digital Solutions</h3>
+            <p class="text-muted mb-0">
+              Websites, business applications and digital systems designed
+              around operational needs.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6 col-lg-4">
+        <div class="ba-card h-100">
+          <div class="ba-card-body p-4">
+            <i class="bi bi-shield-lock fs-2 mb-3 d-block"></i>
+            <h3 class="h5">Smart Systems & Consultancy</h3>
+            <p class="text-muted mb-0">
+              Access control, technology maintenance and ICT guidance.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="text-center mt-4">
+      <a href="{% url 'site:services' %}" class="btn btn-ba">
+        Explore all our services
+        <i class="bi bi-arrow-right ms-2"></i>
+      </a>
+    </div>
+  </div>
+</section>
+
+<!-- WHO WE SERVE -->
+<section class="ba-section bg-light">
+  <div class="container">
+    <div class="ba-section-heading text-center mx-auto mb-5">
+      <span class="ba-badge ba-badge-muted mb-3">WHO WE SERVE</span>
+      <h2 class="display-6 fw-bold">Technology for different needs.</h2>
+      <p class="text-muted">
+        We recognise that every environment has different requirements.
+      </p>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-md-6 col-lg-3">
+        <div class="ba-card h-100">
+          <div class="ba-card-body p-4">
+            <i class="bi bi-house-door fs-2 mb-3 d-block"></i>
+            <h3 class="h5">Homes & Residents</h3>
+            <p class="text-muted mb-0">
+              Connectivity, home security and personal technology support.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6 col-lg-3">
+        <div class="ba-card h-100">
+          <div class="ba-card-body p-4">
+            <i class="bi bi-building fs-2 mb-3 d-block"></i>
+            <h3 class="h5">Businesses</h3>
+            <p class="text-muted mb-0">
+              Networks, surveillance, software and workplace IT solutions.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6 col-lg-3">
+        <div class="ba-card h-100">
+          <div class="ba-card-body p-4">
+            <i class="bi bi-mortarboard fs-2 mb-3 d-block"></i>
+            <h3 class="h5">Schools & Institutions</h3>
+            <p class="text-muted mb-0">
+              Connectivity, computer support and systems for learning
+              and administration.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-md-6 col-lg-3">
+        <div class="ba-card h-100">
+          <div class="ba-card-body p-4">
+            <i class="bi bi-people fs-2 mb-3 d-block"></i>
+            <h3 class="h5">Organisations</h3>
+            <p class="text-muted mb-0">
+              Integrated technology solutions that support everyday operations.
+            </p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- OUR COMMITMENT -->
+<section class="ba-section">
+  <div class="container">
+    <div class="row align-items-center g-5">
+      <div class="col-lg-5">
+        <span class="ba-badge ba-badge-muted mb-3">OUR COMMITMENT</span>
+        <h2 class="display-6 fw-bold">
+          Technology should solve problems, not create them.
+        </h2>
+        <p class="text-muted">
+          Our focus is on solutions that are useful, understandable and
+          appropriate for the people and organisations using them.
+        </p>
+      </div>
+
+      <div class="col-lg-7">
+        <div class="row g-3">
+          <div class="col-sm-6">
+            <div class="ba-card p-4 h-100">
+              <i class="bi bi-check-circle fs-3 mb-3 d-block"></i>
+              <h3 class="h5">Practical solutions</h3>
+              <p class="text-muted mb-0">
+                Recommendations guided by real needs and intended outcomes.
+              </p>
+            </div>
+          </div>
+
+          <div class="col-sm-6">
+            <div class="ba-card p-4 h-100">
+              <i class="bi bi-shield-check fs-3 mb-3 d-block"></i>
+              <h3 class="h5">Reliable service</h3>
+              <p class="text-muted mb-0">
+                Careful implementation and attention to how systems perform.
+              </p>
+            </div>
+          </div>
+
+          <div class="col-sm-6">
+            <div class="ba-card p-4 h-100">
+              <i class="bi bi-person-check fs-3 mb-3 d-block"></i>
+              <h3 class="h5">Customer focus</h3>
+              <p class="text-muted mb-0">
+                Listening, communicating clearly and respecting customer needs.
+              </p>
+            </div>
+          </div>
+
+          <div class="col-sm-6">
+            <div class="ba-card p-4 h-100">
+              <i class="bi bi-arrow-repeat fs-3 mb-3 d-block"></i>
+              <h3 class="h5">Ongoing support</h3>
+              <p class="text-muted mb-0">
+                Assistance and maintenance beyond initial implementation.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- FINAL CTA -->
+<section class="ba-section">
+  <div class="container">
+    <div class="ba-card p-4 p-lg-5 text-center">
+      <span class="ba-badge ba-badge-muted mb-3">LET'S WORK TOGETHER</span>
+      <h2 class="display-6 fw-bold mb-3">
+        Let's make technology work better for you.
+      </h2>
+      <p class="text-muted mx-auto mb-4" style="max-width:650px">
+        Have a connectivity, security, networking, software or IT support
+        requirement? Tell us what you need and let's discuss a suitable solution.
+      </p>
+      <a href="{% url 'site:contact' %}" class="btn btn-ba btn-lg">
+        Get in touch
+        <i class="bi bi-arrow-right ms-2"></i>
+      </a>
+    </div>
+  </div>
+</section>
+
+{% endblock %}

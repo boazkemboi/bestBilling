@@ -450,7 +450,7 @@
                         <a href="#" class="hover:text-gray-400"><i class="fab fa-facebook-f"></i></a>
                         <a href="#" class="hover:text-gray-400"><i class="fab fa-twitter"></i></a>
                         <a href="#" class="hover:text-gray-400"><i class="fab fa-instagram"></i></a>
-                        <a href="#" class="hover:text-gray-400"><i class="fab fa-linkedin-in"></i></a>
+<a href="#" class="hover:text-gray-400"><i class="fab fa-linkedin-in"></i></a>
                     </div>
                 </div>
             </div>
@@ -658,7 +658,7 @@
                 }
                 
                 // Make API request
-                const response = await fetch('https://bestcharge.pythonanywhere.com/api/grant/', {
+                const response = await fetch('/api/grant/', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -703,7 +703,7 @@
                 verifyAttempts++;
                 
                 try {
-                    const response = await fetch('https://bestcharge.pythonanywhere.com/api/verify/', {
+                    const response = await fetch('/api/verify/', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
                         body: JSON.stringify({ account_number: accountNumber })
@@ -771,7 +771,7 @@
                 msgElement.textContent = 'Processing...';
                 msgElement.className = 'text-blue-500';
                 
-                const response = await fetch('https://bestcharge.pythonanywhere.com/api/redeem-voucher/', {
+                const response = await fetch('/api/redeem-voucher/', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({
@@ -820,7 +820,7 @@
                 msgElement.textContent = 'Processing...';
                 msgElement.className = 'text-blue-500';
                 
-                const response = await fetch('https://bestcharge.pythonanywhere.com/api/redeem_mpesa_code/', {
+                const response = await fetch('/api/redeem_mpesa_code/', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ mpesa_code: mpesaCode })

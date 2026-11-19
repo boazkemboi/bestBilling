@@ -1,0 +1,29 @@
+{% extends "base/base_site.html" %}
+{% block title %}Services | {{ brand.name }}{% endblock %}
+{% block content %}
+<section class="ba-hero" style="padding:3rem 0 2.5rem">
+  <div class="container"><h1 class="mb-2">Services</h1><p class="lead mb-0">What {{ brand.short_name }} offers.</p></div>
+</section>
+<section class="ba-section">
+  <div class="container">
+    <div class="row g-3">
+      <div class="col-md-6"><div class="ba-card h-100"><div class="ba-card-body">
+        <span class="ba-icon mb-3"><i class="bi bi-wifi"></i></span><h2 class="h5">Wi-Fi Hotspot Internet</h2>
+        <p class="text-muted mb-0">Connect to the hotspot, pick a package on the login page and pay with M-Pesa. Access ends automatically when your package expires.</p></div></div></div>
+      <div class="col-md-6"><div class="ba-card h-100"><div class="ba-card-body">
+        <span class="ba-icon mb-3"><i class="bi bi-router"></i></span><h2 class="h5">PPPoE Home and Router Internet</h2>
+        <p class="text-muted mb-0">A PPPoE account for your own router. Your account is activated after payment and disabled on expiry.</p></div></div></div>
+      <div class="col-md-6"><div class="ba-card h-100"><div class="ba-card-body">
+        <span class="ba-icon mb-3"><i class="bi bi-arrow-repeat"></i></span><h2 class="h5">Online subscription and renewal</h2>
+        <p class="text-muted mb-0">Renew PPPoE before it expires and the new time is added to what you have left.</p></div></div></div>
+      <div class="col-md-6"><div class="ba-card h-100"><div class="ba-card-body">
+        <span class="ba-icon mb-3"><i class="bi bi-phone"></i></span><h2 class="h5">M-Pesa payments</h2>
+        <p class="text-muted mb-0">Pay by STK Push. Your connection is activated only after the payment is confirmed.</p></div></div></div>
+      <div class="col-12"><div class="ba-card"><div class="ba-card-body">
+        <span class="ba-icon mb-3"><i class="bi bi-person-check"></i></span>
+        <h2 class="h5">Customer self-service <span class="ba-badge ba-badge-warning ms-2">Coming soon</span></h2>
+        <p class="text-muted mb-0">A customer portal to view your subscription, renew and see payment history is being rolled out.</p></div></div></div>
+    </div>
+  </div>
+</section>
+{% endblock %}

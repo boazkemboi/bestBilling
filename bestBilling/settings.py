@@ -23,7 +23,8 @@ load_dotenv(BASE_DIR / ".env")
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-8u+jt&p=5len4b+wq+2a_njbskm_cjnyhr*$ld&)5&a+l&-!rk'
+SECRET_KEY = os.getenv("DJANGO_SECRET_KEY")
+CRON_SECRET = os.getenv("CRON_SECRET")
 
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = False #True or False
@@ -90,6 +91,7 @@ INSTALLED_APPS = [
     'core',
     'billing',
     'corsheaders',
+    'tenants',
 ]
 
 MIDDLEWARE = [
@@ -117,6 +119,7 @@ TEMPLATES = [
                 'django.template.context_processors.request',
                 'django.contrib.auth.context_processors.auth',
                 'django.contrib.messages.context_processors.messages',
+                'core.branding.branding',
             ],
         },
     },

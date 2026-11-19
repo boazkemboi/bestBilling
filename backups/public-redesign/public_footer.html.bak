@@ -1,0 +1,30 @@
+<footer class="ba-footer">
+  <div class="container">
+    <div class="row g-4">
+      <div class="col-md-5">
+        <div class="h5 text-white mb-2"><i class="bi bi-wifi me-2"></i>{{ brand.name }}</div>
+        <p class="small mb-0">{{ brand.tagline }}</p>
+      </div>
+      <div class="col-6 col-md-3">
+        <div class="text-white fw-semibold mb-2">Explore</div>
+        <ul class="list-unstyled small mb-0">
+          <li><a href="{% url 'site:packages' %}">Packages</a></li>
+          <li><a href="{% url 'site:services' %}">Services</a></li>
+          <li><a href="{% url 'site:about' %}">About</a></li>
+          <li><a href="{% url 'site:contact' %}">Contact</a></li>
+        </ul>
+      </div>
+      <div class="col-6 col-md-4">
+        <div class="text-white fw-semibold mb-2">Support</div>
+        <ul class="list-unstyled small mb-0">
+          {% if brand.contact_phone %}<li><i class="bi bi-telephone me-2"></i>{{ brand.contact_phone }}</li>{% endif %}
+          {% if brand.contact_email %}<li><i class="bi bi-envelope me-2"></i>{{ brand.contact_email }}</li>{% endif %}
+          {% if not brand.contact_phone and not brand.contact_email %}<li>Contact details coming soon.</li>{% endif %}
+          <li class="mt-2"><a href="{% url 'admin:login' %}">Staff login</a></li>
+        </ul>
+      </div>
+    </div>
+    <hr class="border-secondary my-4">
+    <div class="small">&copy; {% now "Y" %} {{ brand.name }}. All rights reserved.</div>
+  </div>
+</footer>

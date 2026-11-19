@@ -55,14 +55,13 @@ def create_pppoe_customer(name, phone, router_id=2):
     customer.save()
     return customer
 
-
 def activate_customer(customer, package):
-    """Extend / set expiry in the DB. Call exactly once per completed payment."""
+    """Activate a customer in the database only. No router API calls."""
+
     now = timezone.now()
     is_pppoe = package.service_type == "pppoe"
 
-    # PPPoE is a subscription: early renewals stack on top of remaining time.
-    # Hotspot keeps your existing behaviour (fresh window from now).
+    # Stack PPPoE renewals on remaining subscription time.
     if is_pppoe and customer.expiry_date and customer.expiry_date > now:
         base = customer.expiry_date
     else:
@@ -72,11 +71,12 @@ def activate_customer(customer, package):
     customer.service_type = package.service_type
     customer.is_active = True
     customer.expiry_date = base + package.duration
+
     if is_pppoe:
         ensure_pppoe_credentials(customer)
+
     customer.save()
     return customer
-
 
 def sync_customer_to_router(customer):
     """Idempotent: safe to retry. Returns True/False."""

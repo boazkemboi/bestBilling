@@ -16,7 +16,7 @@ class Package(models.Model):
     price = models.DecimalField(max_digits=8, decimal_places=2)
 
     speed = models.CharField(max_length=50, blank=True, null=True)
-    duration_days = models.IntegerField(default=1)  # NOTE: your code treats this as HOURS
+    duration = models.DurationField()
 
     code = models.CharField(max_length=20, unique=True, blank=True, null=True)
     is_active = models.BooleanField(default=True)
@@ -25,12 +25,6 @@ class Package(models.Model):
     service_type = models.CharField(max_length=10, choices=SERVICE_CHOICES, default="hotspot")
     # Name of the profile on the router: /ip hotspot user profile  OR  /ppp profile
     mikrotik_profile = models.CharField(max_length=50, default="default")
-
-    @property
-    def duration(self):
-        # Preserves your current behaviour (duration_days is used as hours).
-        # When you're ready: rename the field, run a migration, and use days=.
-        return timedelta(hours=self.duration_days)
 
     def __str__(self):
         return f"{self.name} [{self.service_type}] - {self.price}"
@@ -69,6 +63,7 @@ class Customer(models.Model):
         return bool(self.expiry_date and timezone.now() > self.expiry_date)
 
 
+
 class Payment(models.Model):
     PAYMENT_STATUS_CHOICES = [
         ("pending", "Pending"),
@@ -76,16 +71,46 @@ class Payment(models.Model):
         ("failed", "Failed"),
     ]
 
+    ROUTER_SYNC_CHOICES = [
+        ("not_required", "Not Required"),
+        ("pending", "Pending"),
+        ("succeeded", "Succeeded"),
+        ("failed", "Failed"),
+    ]
+
     customer = models.ForeignKey(Customer, on_delete=models.CASCADE)
     amount = models.DecimalField(max_digits=8, decimal_places=2)
     mpesa_code = models.CharField(max_length=50, blank=True, null=True)
-    plan_id = models.IntegerField(null=True, blank=True)  # always Package.id now
+    package = models.ForeignKey(
+        Package,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+    )
     router_id = models.IntegerField(default=2)
 
-    status = models.CharField(max_length=20, choices=PAYMENT_STATUS_CHOICES, default="pending")
-    checkout_request_id = models.CharField(max_length=100, null=True, blank=True, db_index=True)
+    status = models.CharField(
+        max_length=20,
+        choices=PAYMENT_STATUS_CHOICES,
+        default="pending",
+    )
+
+    router_sync_status = models.CharField(
+        max_length=20,
+        choices=ROUTER_SYNC_CHOICES,
+        default="not_required",
+        db_index=True,
+    )
+
+    checkout_request_id = models.CharField(
+        max_length=100,
+        null=True,
+        blank=True,
+        db_index=True,
+    )
     created_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
 
     def __str__(self):
         return f"{self.customer.phone} - {self.amount} ({self.status})"
+
