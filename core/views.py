@@ -16,6 +16,7 @@ from .mikrotik_pppoe import ROUTER_HOST, ROUTER_PASS, ROUTER_PORT, ROUTER_USER
 from .mikrotik_status_checker import MikroTikAPI
 from .models import Customer, Package, Payment
 from .mpesa import stk_push
+from .tenant_utils import default_tenant
 from .services import (
     activate_customer,
     deactivate_customer_on_router,
@@ -246,6 +247,7 @@ def grant(request):
                     username = generate_account()
 
                 customer = Customer.objects.create(
+                    tenant=package.tenant,
                     phone=phone,
                     username=username,
                     password="1234",
@@ -265,6 +267,7 @@ def grant(request):
             return JsonResponse({"status": "error", "message": "STK Push failed"}, status=500)
 
         Payment.objects.create(
+            tenant=customer.tenant,
             customer=customer,
             amount=package.price,
             package=package,
@@ -459,6 +462,7 @@ def redeem_voucher(request):
         if voucher_code == "FREE123":
             username = generate_account()
             Customer.objects.create(
+                tenant=default_tenant(),
                 phone="voucher",
                 username=username,
                 password="1234",

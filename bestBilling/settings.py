@@ -100,6 +100,7 @@ MIDDLEWARE = [
     'django.middleware.common.CommonMiddleware',
     'django.middleware.csrf.CsrfViewMiddleware',
     'django.contrib.auth.middleware.AuthenticationMiddleware',
+    'core.middleware.TenantMiddleware',
     'django.contrib.messages.middleware.MessageMiddleware',
     'django.middleware.clickjacking.XFrameOptionsMiddleware',
     'corsheaders.middleware.CorsMiddleware',
@@ -213,3 +214,10 @@ MIKROTIK_CONFIG = {
     'ssh_password': os.getenv('1234'),  # From environment variable
     'tunnel_port': 8728
 }
+
+
+# --- Tenant / login ---
+LOGIN_URL = "/login/"
+LOGIN_REDIRECT_URL = "/app/"
+# Kill-switch: set TENANT_MIDDLEWARE_ENABLED=0 in .env to return to single-tenant mode.
+TENANT_MIDDLEWARE_ENABLED = os.environ.get("TENANT_MIDDLEWARE_ENABLED", "1") != "0"

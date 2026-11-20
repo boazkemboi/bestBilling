@@ -271,7 +271,7 @@ class TenantPayment(models.Model):
         ordering = ["-created_at"]
         constraints = [
             models.UniqueConstraint(
-                fields=["provider", "provider_reference"],
+                fields=["tenant", "provider", "provider_reference"],
                 condition=(
                     Q(provider_reference__isnull=False)
                     & ~Q(provider_reference="")
@@ -279,7 +279,7 @@ class TenantPayment(models.Model):
                 name="unique_tenant_provider_reference",
             ),
             models.UniqueConstraint(
-                fields=["provider", "checkout_request_id"],
+                fields=["tenant", "provider", "checkout_request_id"],
                 condition=(
                     Q(checkout_request_id__isnull=False)
                     & ~Q(checkout_request_id="")

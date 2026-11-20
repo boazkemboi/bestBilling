@@ -1,0 +1,11 @@
+{% extends "base/base_site.html" %}
+{% block title %}Account unavailable | {{ brand.name }}{% endblock %}
+{% block content %}
+<section class="ba-section"><div class="container" style="max-width:640px">
+  <div class="ba-card"><div class="ba-card-body ba-empty">
+    <i class="bi bi-pause-circle"></i>
+    <h1 class="h5">This account is currently unavailable</h1>
+    <p class="mb-0">The management dashboard for {{ tenant.name }} is not active. Subscribers' internet service is not affected. Please contact BestAllies support.</p>
+  </div></div>
+</div></section>
+{% endblock %}

@@ -1,0 +1,33 @@
+{% extends "base/base_platform.html" %}
+{% block ptitle %}ISPs{% endblock %}
+{% block content %}
+<section class="ba-section"><div class="container">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <h1 class="h3 mb-0">ISPs</h1>
+    <a class="btn btn-ba" href="{% url 'platform:tenant_create' %}"><i class="bi bi-plus-lg me-1"></i>Onboard ISP</a>
+  </div>
+  <form class="row g-2 mb-3" method="get">
+    <div class="col-12 col-md-6"><input class="form-control" name="q" value="{{ q }}" placeholder="Search name, identifier or domain" aria-label="Search"></div>
+    <div class="col-8 col-md-3"><select class="form-select" name="status" aria-label="Status">
+      <option value="">All statuses</option>
+      {% for value, label in statuses %}<option value="{{ value }}" {% if value == status %}selected{% endif %}>{{ label }}</option>{% endfor %}
+    </select></div>
+    <div class="col-4 col-md-3"><button class="btn btn-ba-dark w-100" type="submit">Filter</button></div>
+  </form>
+  <div class="ba-card"><div class="table-responsive"><table class="table ba-table">
+    <thead><tr><th>Name</th><th>Identifier</th><th>Status</th><th>Subscribers</th><th>Created</th></tr></thead>
+    <tbody>
+    {% for t in page %}
+      <tr><td><a href="{% url 'platform:tenant_detail' t.pk %}">{{ t.name }}</a></td><td>{{ t.slug }}</td>
+          <td>{% include "platform/_badge.html" with status=t.status %}</td><td>{{ t.customer_count }}</td><td>{{ t.created_at|date:"d M Y" }}</td></tr>
+    {% empty %}<tr><td colspan="5" class="ba-empty">No ISPs match.</td></tr>{% endfor %}
+    </tbody></table></div></div>
+  {% if page.has_other_pages %}
+  <nav class="d-flex justify-content-between mt-3" aria-label="Pages">
+    {% if page.has_previous %}<a class="btn btn-ba-outline" href="?{{ qs }}&page={{ page.previous_page_number }}">&laquo; Previous</a>{% else %}<span></span>{% endif %}
+    <span class="text-muted align-self-center">Page {{ page.number }} of {{ page.paginator.num_pages }}</span>
+    {% if page.has_next %}<a class="btn btn-ba-outline" href="?{{ qs }}&page={{ page.next_page_number }}">Next &raquo;</a>{% else %}<span></span>{% endif %}
+  </nav>
+  {% endif %}
+</div></section>
+{% endblock %}

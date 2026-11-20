@@ -14,6 +14,7 @@ from django.utils import timezone
 from .mikrotik import create_user, disable_user, enable_user
 from .mikrotik_pppoe import pppoe_disable, pppoe_upsert
 from .models import Customer
+from .tenant_utils import default_tenant
 
 logger = logging.getLogger(__name__)
 
@@ -36,7 +37,7 @@ def ensure_pppoe_credentials(customer):
     return customer
 
 
-def create_pppoe_customer(name, phone, router_id=2):
+def create_pppoe_customer(name, phone, router_id=2, tenant=None):
     """Use from Django admin / shell / an admin-only view to register a PPPoE subscriber."""
     account = _random_account()
     while Customer.objects.filter(account_number=account).exists() or \
@@ -44,6 +45,7 @@ def create_pppoe_customer(name, phone, router_id=2):
         account = _random_account()
 
     customer = Customer(
+        tenant=tenant or default_tenant(),
         name=name,
         phone=phone,
         username=account,

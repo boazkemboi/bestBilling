@@ -1,11 +1,7 @@
-"""
-Brand context for all templates.
-
-Today it returns BestAllies defaults. When tenants (ISPs) are introduced, only
-this function changes: it will read the brand from the request's tenant.
-Override any value with a BRAND dict in settings if needed.
-"""
+"""Brand context for all templates, read from the resolved tenant."""
 from django.conf import settings
+
+from .tenancy import current_tenant
 
 DEFAULT_BRAND = {
     "name": "BestAllies Technologies",
@@ -22,5 +18,18 @@ DEFAULT_BRAND = {
 
 def branding(request):
     brand = dict(DEFAULT_BRAND)
+    try:
+        tenant = current_tenant(request)
+    except Exception:
+        tenant = None
+    if tenant is not None:
+        brand["name"] = tenant.name
+        brand["short_name"] = tenant.name.split()[0] if tenant.name else brand["short_name"]
+        if tenant.slug != "bestallies":
+            # Other ISPs never inherit BestAllies contact details or tagline.
+            brand["tagline"] = f"Internet services by {tenant.name}"
+            brand["contact_email"] = tenant.contact_email
+            brand["contact_phone"] = tenant.contact_phone
+            brand["address"] = ""
     brand.update(getattr(settings, "BRAND", {}) or {})
     return {"brand": brand}

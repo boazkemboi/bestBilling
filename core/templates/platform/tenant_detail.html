@@ -1,0 +1,65 @@
+{% extends "base/base_platform.html" %}
+{% block ptitle %}{{ tenant.name }}{% endblock %}
+{% block content %}
+<section class="ba-section"><div class="container">
+  <div class="d-flex justify-content-between align-items-start mb-4 flex-wrap gap-2">
+    <div>
+      <h1 class="h3 mb-1">{{ tenant.name }} {% include "platform/_badge.html" with status=tenant.status %}</h1>
+      <span class="text-muted">{{ tenant.slug }}{% if tenant.contact_email %} &middot; {{ tenant.contact_email }}{% endif %}{% if tenant.contact_phone %} &middot; {{ tenant.contact_phone }}{% endif %}</span>
+    </div>
+    <div class="d-flex gap-2 flex-wrap">
+      {% if tenant.status == "pending" %}
+      <form method="post" action="{% url 'platform:tenant_action' tenant.pk 'activate' %}">{% csrf_token %}<button class="btn btn-ba" type="submit">Approve &amp; activate</button></form>
+      {% elif tenant.status == "active" %}
+      <form method="post" action="{% url 'platform:tenant_action' tenant.pk 'suspend' %}" onsubmit="return confirm('Suspend {{ tenant.name|escapejs }}? Their dashboard is blocked; subscribers and routers are NOT disconnected.')">{% csrf_token %}<button class="btn btn-ba-outline" type="submit">Suspend</button></form>
+      {% elif tenant.status == "suspended" %}
+      <form method="post" action="{% url 'platform:tenant_action' tenant.pk 'reactivate' %}">{% csrf_token %}<button class="btn btn-ba" type="submit">Reactivate</button></form>
+      {% endif %}
+      {% if tenant.status != "closed" %}
+      <form method="post" action="{% url 'platform:tenant_action' tenant.pk 'close' %}" onsubmit="return confirm('Close {{ tenant.name|escapejs }}? This cancels their subscription and cannot be undone here.')">{% csrf_token %}<button class="btn btn-ba-outline text-danger" type="submit">Close</button></form>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-md-3"><div class="ba-card ba-stat"><div class="ba-stat-label">Subscribers</div><div class="ba-stat-value">{{ stats.customers }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="ba-card ba-stat"><div class="ba-stat-label">Active</div><div class="ba-stat-value">{{ stats.active }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="ba-card ba-stat"><div class="ba-stat-label">Packages</div><div class="ba-stat-value">{{ stats.packages }}</div></div></div>
+    <div class="col-6 col-md-3"><div class="ba-card ba-stat"><div class="ba-stat-label">Payments</div><div class="ba-stat-value">{{ stats.payments }}</div></div></div>
+  </div>
+
+  <div class="row g-3">
+    <div class="col-lg-6"><div class="ba-card h-100">
+      <div class="ba-card-header">Subscription <a class="small" href="{% url 'platform:subscription_assign' tenant.pk %}">Change</a></div>
+      <div class="ba-card-body">
+        {% if subscription %}
+          <p class="mb-1"><strong>{{ subscription.plan.name }}</strong> {% include "platform/_badge.html" with status=subscription.status %}</p>
+          <p class="text-muted mb-0">Current period ends {{ subscription.current_period_end|date:"d M Y H:i" }}</p>
+        {% else %}<div class="ba-empty"><i class="bi bi-credit-card"></i>No current subscription.</div>{% endif %}
+      </div></div></div>
+    <div class="col-lg-6"><div class="ba-card h-100">
+      <div class="ba-card-header">Domains <a class="small" href="{% url 'platform:domain_add' tenant.pk %}">Add</a></div>
+      <div class="ba-card-body">
+        {% for d in domains %}
+        <div class="d-flex justify-content-between align-items-center py-1 gap-2">
+          <span class="text-break">{{ d.domain }}{% if d.is_primary %} <span class="ba-badge ba-badge-muted">Primary</span>{% endif %}</span>
+          <form method="post" action="{% url 'platform:domain_toggle' d.pk %}">{% csrf_token %}
+            <button class="btn btn-sm {% if d.is_verified %}btn-ba-outline{% else %}btn-ba{% endif %}" type="submit">{% if d.is_verified %}Verified &middot; unverify{% else %}Verify{% endif %}</button></form>
+        </div>
+        {% empty %}<div class="ba-empty"><i class="bi bi-globe"></i>No domains.</div>{% endfor %}
+      </div></div></div>
+    <div class="col-lg-6"><div class="ba-card h-100">
+      <div class="ba-card-header">Team</div>
+      <div class="table-responsive"><table class="table ba-table"><thead><tr><th>User</th><th>Role</th><th>Active</th></tr></thead><tbody>
+        {% for m in memberships %}<tr><td>{{ m.user.get_username }}</td><td>{{ m.get_role_display }}</td><td>{{ m.is_active|yesno:"Yes,No" }}</td></tr>
+        {% empty %}<tr><td colspan="3" class="ba-empty">No members.</td></tr>{% endfor %}
+      </tbody></table></div></div></div>
+    <div class="col-lg-6"><div class="ba-card h-100">
+      <div class="ba-card-header">Recent activity</div>
+      <div class="ba-card-body">
+        {% for h in history %}<div class="small mb-2"><span class="text-muted">{{ h.action_time|date:"d M H:i" }} &middot; {{ h.user.get_username }}</span><br>{{ h.change_message }}</div>
+        {% empty %}<div class="ba-empty">No activity yet.</div>{% endfor %}
+      </div></div></div>
+  </div>
+</div></section>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base/base_site.html" %}
+{% block title %}Contact | {{ brand.name }}{% endblock %}
+{% block content %}
+<section class="ba-section">
+  <div class="container" style="max-width:720px">
+    <h1 class="h2 mb-4">Contact {{ brand.name }}</h1>
+    <div class="ba-card"><div class="ba-card-body">
+      {% if brand.contact_phone or brand.contact_email %}
+      <ul class="list-unstyled mb-0">
+        {% if brand.contact_phone %}<li class="mb-2"><i class="bi bi-telephone me-2"></i>{{ brand.contact_phone }}</li>{% endif %}
+        {% if brand.contact_email %}<li><i class="bi bi-envelope me-2"></i>{{ brand.contact_email }}</li>{% endif %}
+      </ul>
+      {% else %}
+      <div class="ba-empty"><i class="bi bi-headset"></i>Contact details will be published here soon.</div>
+      {% endif %}
+    </div></div>
+  </div>
+</section>
+{% endblock %}

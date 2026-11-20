@@ -38,3 +38,7 @@ def about(request):
 
 def contact(request):
     return render(request, "public/contact.html")
+
+
+# Tenant-aware template selection (module-level name is resolved at call time)
+from .tenant_render import render  # noqa: E402,F811

@@ -1,0 +1,22 @@
+{% extends "base/base_site.html" %}
+{% block title %}Services | {{ brand.name }}{% endblock %}
+{% block content %}
+<section class="ba-section">
+  <div class="container">
+    <h1 class="h2 mb-4">Services</h1>
+    <div class="row g-3">
+      <div class="col-md-6"><div class="ba-card h-100"><div class="ba-card-body">
+        <span class="ba-icon mb-3"><i class="bi bi-wifi"></i></span>
+        <h2 class="h5">Wi-Fi Hotspot</h2>
+        <p class="text-muted mb-0">Connect to the hotspot and choose a package on the login page.</p>
+      </div></div></div>
+      <div class="col-md-6"><div class="ba-card h-100"><div class="ba-card-body">
+        <span class="ba-icon mb-3"><i class="bi bi-router"></i></span>
+        <h2 class="h5">PPPoE internet</h2>
+        <p class="text-muted mb-0">A dedicated PPPoE connection for your router.</p>
+      </div></div></div>
+    </div>
+    <a class="btn btn-ba mt-4" href="{% url 'site:packages' %}">View packages</a>
+  </div>
+</section>
+{% endblock %}

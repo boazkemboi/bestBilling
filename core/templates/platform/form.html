@@ -1,0 +1,29 @@
+{% extends "base/base_platform.html" %}
+{% block ptitle %}{{ title }}{% endblock %}
+{% block content %}
+<section class="ba-section"><div class="container" style="max-width:720px">
+  <h1 class="h3 mb-3">{{ title }}</h1>
+  {% if note %}<p class="text-muted">{{ note }}</p>{% endif %}
+  <div class="ba-card"><div class="ba-card-body">
+    <form method="post" novalidate>
+      {% csrf_token %}
+      {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+      {% for field in form %}
+      <div class="mb-3">
+        {% if field.field.widget.input_type == "checkbox" %}
+          <div class="form-check">{{ field }} <label class="form-check-label" for="{{ field.id_for_label }}">{{ field.label }}</label></div>
+        {% else %}
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>{{ field }}
+        {% endif %}
+        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+        {% for e in field.errors %}<div class="text-danger small">{{ e }}</div>{% endfor %}
+      </div>
+      {% endfor %}
+      <div class="d-flex gap-2">
+        <button class="btn btn-ba" type="submit" data-once>{{ submit }}</button>
+        <a class="btn btn-ba-outline" href="{% url back %}">Cancel</a>
+      </div>
+    </form>
+  </div></div>
+</div></section>
+{% endblock %}

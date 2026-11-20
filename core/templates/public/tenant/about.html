@@ -1,0 +1,11 @@
+{% extends "base/base_site.html" %}
+{% block title %}About | {{ brand.name }}{% endblock %}
+{% block content %}
+<section class="ba-section">
+  <div class="container" style="max-width:820px">
+    <h1 class="h2 mb-3">About {{ brand.name }}</h1>
+    <p class="lead">{{ brand.name }} provides internet access to its customers.</p>
+    <a class="btn btn-ba" href="{% url 'site:contact' %}">Get in touch</a>
+  </div>
+</section>
+{% endblock %}

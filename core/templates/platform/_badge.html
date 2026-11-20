@@ -1,0 +1,4 @@
+{% if status == "active" or status == "trialing" %}<span class="ba-badge ba-badge-success">{{ status|capfirst }}</span>
+{% elif status == "pending" or status == "past_due" %}<span class="ba-badge ba-badge-warning">{{ status|capfirst }}</span>
+{% elif status == "suspended" %}<span class="ba-badge ba-badge-danger">Suspended</span>
+{% else %}<span class="ba-badge ba-badge-muted">{{ status|capfirst }}</span>{% endif %}
