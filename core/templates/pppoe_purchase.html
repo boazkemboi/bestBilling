@@ -4,32 +4,32 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>BestAllies | PPPoE Subscription</title>
+    <title>{{ tenant.name|escape }} | PPPoE Subscription</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
 <body class="min-h-screen bg-slate-950 text-white flex items-center justify-center p-5">
 
 <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-7 shadow-xl">
-    <h1 class="text-2xl font-bold text-center text-cyan-400">BestAllies Technologies</h1>
+    <h1 class="text-2xl font-bold text-center text-cyan-400">{{ tenant.name }}</h1>
     <p class="text-center text-slate-400 mt-2">PPPoE Internet Subscription</p>
 
     <div class="mt-7 rounded-xl bg-slate-800 p-5">
-        <h2 class="text-xl font-semibold">5 Mbps Unlimited</h2>
-        <p class="text-3xl font-bold mt-3">KES 10</p>
-        <p class="text-slate-400 text-sm mt-1">Valid for 1 hour</p>
+        <h2 class="text-xl font-semibold">{{ package.name }}</h2>
+        <p class="text-3xl font-bold mt-3">KES {{ package.price }}</p>
+        <p class="text-slate-400 text-sm mt-1">{{ package.speed|default:"Internet access" }} · {{ package.duration }}</p>
         <hr class="border-slate-700 my-4">
         <p class="text-sm">Account: <strong>{{ customer.account_number }}</strong></p>
         <p class="text-sm mt-2">Registered phone: <strong>{{ customer.phone }}</strong></p>
     </div>
 
     <label class="block mt-6 text-sm mb-2" for="phone">M-Pesa phone number</label>
-    <input id="phone" type="tel" value="0703870790"
+    <input id="phone" type="tel" value="{{ customer.phone|escape }}"
         class="w-full rounded-lg p-3 bg-slate-800 border border-slate-600 text-white"
         placeholder="07XXXXXXXX">
 
     <button id="payButton" onclick="startPayment()"
         class="w-full mt-5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold p-3 rounded-lg">
-        Pay KES 10
+        Pay KES {{ package.price }}
     </button>
 
     <div id="message" class="mt-5 text-center text-sm" role="status"></div>
@@ -106,7 +106,7 @@ async function startPayment() {
         showMessage(error.message, "text-red-400");
     } finally {
         button.disabled = false;
-        button.textContent = "Pay KES 10";
+        button.textContent = "Pay KES {{ package.price }}";
     }
 }
 

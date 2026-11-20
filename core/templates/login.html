@@ -604,14 +604,14 @@
         /**
          * Show verification modal
          */
-        function showVerificationModal(accountNumber, phoneNumber) {
+        function showVerificationModal(accountNumber, phoneNumber, checkoutRequestId) {
             try {
                 document.getElementById('verificationModal').style.display = 'flex';
                 document.getElementById('verifyAccount').textContent = accountNumber;
                 document.getElementById('verifyPhone').textContent = phoneNumber;
                 document.getElementById('verifyStatus').textContent = 'Verifying...';
                 
-                verifyPayment(accountNumber);
+                verifyPayment(accountNumber, checkoutRequestId);
             } catch (error) {
                 console.error("Error showing verification modal:", error);
             }
@@ -678,7 +678,12 @@
                 
                 if (data.status === 'success' || data.status === 'pending') {
                     closePhoneForm();
-                    showVerificationModal(accountNumber, formattedPhone);
+                    const verifiedAccount = data.account_number;
+                    const checkoutId = data.checkout_request_id;
+                    if (!verifiedAccount || !checkoutId) {
+                        throw new Error('Payment verification details were not returned.');
+                    }
+                    showVerificationModal(verifiedAccount, formattedPhone, checkoutId);
                 } else {
                     showMessage('modalMessage', data.message || 'Payment processing failed', 'error');
                 }
@@ -695,7 +700,7 @@
         /**
          * Verify payment status with polling
          */
-        function verifyPayment(accountNumber) {
+        function verifyPayment(accountNumber, checkoutRequestId) {
             let verifyAttempts = 0;
             const maxAttempts = 60; // 2 minutes with 2s interval
             
@@ -706,7 +711,10 @@
                     const response = await fetch('/api/verify/', {
                         method: 'POST',
                         headers: { 'Content-Type': 'application/json' },
-                        body: JSON.stringify({ account_number: accountNumber })
+                        body: JSON.stringify({
+                            account_number: accountNumber,
+                            checkout_request_id: checkoutRequestId
+                        })
                     });
                     
                     if (!response.ok) throw new Error('Verification request failed');

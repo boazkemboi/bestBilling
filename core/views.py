@@ -43,6 +43,14 @@ def generate_account():
     return "".join(random.choices(string.ascii_uppercase + string.digits, k=8))
 
 
+def _active_payment_tenant(request):
+    """Return the active tenant resolved from the verified request host."""
+    tenant = getattr(request, "tenant", None)
+    if tenant is None or tenant.status != "active":
+        return None
+    return tenant
+
+
 def _credentials(customer):
     """(username, password) the customer must use, depending on service type."""
     if customer.service_type == "pppoe":
@@ -54,18 +62,24 @@ def home(request):
     return HttpResponse("ISP Billing System is Running 🚀")
 
 def pppoe_purchase(request):
+    tenant = _active_payment_tenant(request)
+    if tenant is None:
+        return HttpResponse("ISP site unavailable.", status=404)
+
     customer = Customer.objects.filter(
+        tenant=tenant,
         account_number="BWM5CJBA",
-        service_type="pppoe"
+        service_type="pppoe",
     ).first()
 
     if not customer:
         return HttpResponse("PPPoE account not found.", status=404)
 
     package = Package.objects.filter(
+        tenant=tenant,
         id=7,
         service_type="pppoe",
-        is_active=True
+        is_active=True,
     ).first()
 
     if not package:
@@ -74,6 +88,7 @@ def pppoe_purchase(request):
     return render(request, "pppoe_purchase.html", {
         "customer": customer,
         "package": package,
+        "tenant": tenant,
     })
 
 # ===== M-PESA CALLBACK =====
@@ -81,30 +96,18 @@ def pppoe_purchase(request):
 @csrf_exempt
 @require_http_methods(["POST"])
 def mpesa_callback(request):
-    # Always acknowledge Safaricom without exposing customer credentials.
+    # Safaricom uses one shared callback URL; resolve ownership from Payment,
+    # never from the callback request hostname.
     ack = JsonResponse({"ResultCode": 0, "ResultDesc": "Accepted"})
 
     try:
         data = json.loads(request.body.decode("utf-8"))
         result = data.get("Body", {}).get("stkCallback", {})
-
         result_code = result.get("ResultCode")
         checkout_id = result.get("CheckoutRequestID")
 
         if not checkout_id:
             logger.warning("M-Pesa callback missing CheckoutRequestID")
-            return ack
-
-        # Payment failed: record failure, but do not activate the customer.
-        if result_code != 0:
-            Payment.objects.filter(
-                checkout_request_id=checkout_id,
-                status="pending",
-            ).update(
-                status="failed",
-                router_sync_status="not_required",
-            )
-            logger.warning("M-Pesa payment failed for checkout_id=%s", checkout_id)
             return ack
 
         items = result.get("CallbackMetadata", {}).get("Item", [])
@@ -120,45 +123,86 @@ def mpesa_callback(request):
         payment_id = None
         customer = None
 
-        # Complete payment and activate customer exactly once.
+        # Resolve all records for this checkout ID before checking status.
+        # Any duplicate ID is ambiguous, regardless of payment status.
         with transaction.atomic():
-            payment = (
+            matches = list(
                 Payment.objects.select_for_update()
-                .select_related("customer", "package")
-                .filter(
-                    checkout_request_id=checkout_id,
-                    status="pending",
-                )
-                .first()
+                .select_related("tenant", "customer", "package")
+                .filter(checkout_request_id=checkout_id)[:2]
             )
 
-            if not payment:
-                logger.info(
+            if len(matches) != 1:
+                logger.warning(
                     "Duplicate or unknown callback: checkout_id=%s",
                     checkout_id,
                 )
                 return ack
 
+            payment = matches[0]
+
+            if payment.status != "pending":
+                logger.info(
+                    "Ignoring callback for non-pending payment %s: status=%s",
+                    payment.pk,
+                    payment.status,
+                )
+                return ack
+
+            if (
+                not payment.tenant_id
+                or payment.customer_id is None
+                or payment.tenant_id != payment.customer.tenant_id
+            ):
+                logger.error(
+                    "Payment %s rejected: payment/customer tenant mismatch",
+                    payment.pk,
+                )
+                return ack
+
+            # Failed callbacks never activate subscribers.
+            if result_code != 0:
+                payment.status = "failed"
+                payment.router_sync_status = "not_required"
+                payment.save(update_fields=["status", "router_sync_status"])
+                logger.warning(
+                    "M-Pesa payment failed for checkout_id=%s",
+                    checkout_id,
+                )
+                return ack
+
+            # A successful result without a receipt is not sufficient proof
+            # of payment and must not activate the subscriber.
+            if not receipt:
+                logger.error(
+                    "Successful callback missing receipt: checkout_id=%s",
+                    checkout_id,
+                )
+                return ack
+
+            package = payment.package
+            if (
+                package is None
+                or package.tenant_id != payment.tenant_id
+                or package.tenant_id != payment.customer.tenant_id
+            ):
+                logger.error(
+                    "Payment %s rejected: package/customer/payment tenant mismatch",
+                    payment.pk,
+                )
+                return ack
+
             payment.status = "completed"
-            payment.mpesa_code = receipt
+            payment.mpesa_code = str(receipt)
             payment.completed_at = timezone.now()
             payment.save(
                 update_fields=["status", "mpesa_code", "completed_at"]
             )
 
-            package = payment.package
-
-            if not package:
-                logger.error(
-                    "Payment %s completed but has no package. Manual intervention required.",
-                    payment.id,
-                )
-                return ack
-
             customer = activate_customer(payment.customer, package)
-            payment_id = payment.id
+            payment_id = payment.pk
 
-        # The transaction has committed. Now synchronize either service type.
+        # Router synchronization is intentionally outside the DB transaction.
         try:
             synced = sync_customer_to_router(customer)
         except Exception:
@@ -168,18 +212,15 @@ def mpesa_callback(request):
             )
             synced = False
 
-        sync_status = "succeeded" if synced else "failed"
-
         Payment.objects.filter(
-            id=payment_id,
+            pk=payment_id,
             status="completed",
-        ).update(router_sync_status=sync_status)
+        ).update(
+            router_sync_status="succeeded" if synced else "failed"
+        )
 
         if synced:
-            logger.info(
-                "Router synchronization succeeded for payment %s",
-                payment_id,
-            )
+            logger.info("Router synchronization succeeded for payment %s", payment_id)
         else:
             logger.error(
                 "Router synchronization failed for payment %s; retry required",
@@ -196,10 +237,20 @@ def mpesa_callback(request):
 @csrf_exempt
 @require_http_methods(["POST"])
 def grant(request):
+    tenant = _active_payment_tenant(request)
+    if tenant is None:
+        return JsonResponse(
+            {"status": "error", "message": "ISP site unavailable"},
+            status=404,
+        )
+
     try:
         data = json.loads(request.body.decode("utf-8"))
-    except json.JSONDecodeError:
-        return JsonResponse({"status": "error", "message": "Invalid JSON"}, status=400)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse(
+            {"status": "error", "message": "Invalid JSON"},
+            status=400,
+        )
 
     try:
         phone = data.get("phone_number")
@@ -209,45 +260,75 @@ def grant(request):
 
         if not phone or not plan_id:
             return JsonResponse(
-                {"status": "error", "message": "Missing required fields"}, status=400
+                {"status": "error", "message": "Missing required fields"},
+                status=400,
             )
 
         phone = normalize_phone(phone)
 
-        # Package first: its service_type decides how the customer is resolved.
+        # Resolve the package only inside the tenant identified by the host.
+        package_query = Package.objects.filter(
+            tenant=tenant,
+            is_active=True,
+        )
         package = None
         if str(plan_id).isdigit():
-            package = Package.objects.filter(id=int(plan_id), is_active=True).first()
-        if not package:
-            package = Package.objects.filter(code=str(plan_id), is_active=True).first()
-        if not package:
-            logger.error("INVALID PACKAGE ID=%s", plan_id)
-            return JsonResponse({"status": "error", "message": "Invalid plan"}, status=400)
+            package = package_query.filter(id=int(plan_id)).first()
+        if package is None:
+            package = package_query.filter(code=str(plan_id)).first()
+
+        if package is None:
+            return JsonResponse(
+                {"status": "error", "message": "Invalid plan"},
+                status=400,
+            )
 
         if package.service_type == "pppoe":
-            # PPPoE subscribers are registered by you (admin), not auto-created.
+            customer_query = Customer.objects.filter(
+                tenant=tenant,
+                service_type="pppoe",
+            )
             customer = None
+
             if account_number:
-                customer = Customer.objects.filter(
-                    account_number=account_number, service_type="pppoe"
+                customer = customer_query.filter(
+                    account_number=account_number
                 ).first()
-            if not customer:
-                customer = Customer.objects.filter(phone=phone, service_type="pppoe").first()
-            if not customer:
+
+            if customer is None:
+                customer = customer_query.filter(phone=phone).first()
+
+            if customer is None:
                 return JsonResponse(
-                    {"status": "error", "message": "PPPoE account not found. Contact support."},
+                    {
+                        "status": "error",
+                        "message": "PPPoE account not found. Contact support.",
+                    },
                     status=404,
                 )
         else:
-            customer = Customer.objects.filter(phone=phone, service_type="hotspot").first()
-            if not customer:
+            customer = Customer.objects.filter(
+                tenant=tenant,
+                phone=phone,
+                service_type="hotspot",
+            ).first()
+
+            if customer is None:
                 username = generate_account()
-                while Customer.objects.filter(account_number=username).exists() or \
-                        Customer.objects.filter(username=username).exists():
+                while (
+                    Customer.objects.filter(
+                        tenant=tenant,
+                        account_number=username,
+                    ).exists()
+                    or Customer.objects.filter(
+                        tenant=tenant,
+                        username=username,
+                    ).exists()
+                ):
                     username = generate_account()
 
                 customer = Customer.objects.create(
-                    tenant=package.tenant,
+                    tenant=tenant,
                     phone=phone,
                     username=username,
                     password="1234",
@@ -255,25 +336,45 @@ def grant(request):
                     router_id=router_id,
                     service_type="hotspot",
                 )
-                logger.info("NEW HOTSPOT CUSTOMER CREATED: %s", username)
+                logger.info(
+                    "NEW HOTSPOT CUSTOMER CREATED for tenant %s: %s",
+                    tenant.slug,
+                    username,
+                )
 
-        # STK push BEFORE creating the payment row (same order as before).
+        # Final relationship check before initiating any external payment.
+        if customer.tenant_id != tenant.pk or package.tenant_id != tenant.pk:
+            logger.error("Checkout rejected due to tenant relationship mismatch")
+            return JsonResponse(
+                {"status": "error", "message": "Invalid subscriber or package"},
+                status=400,
+            )
+
+        # Preserve the existing Daraja call and its argument order.
+        # The existing STK-before-payment-row ordering is retained here.
         stk_response = stk_push(phone, package.price, customer.account_number)
         logger.info("STK RESPONSE: %s", stk_response)
 
-        checkout_id = stk_response.get("CheckoutRequestID")
+        checkout_id = (
+            stk_response.get("CheckoutRequestID")
+            if isinstance(stk_response, dict)
+            else None
+        )
         if not checkout_id:
             logger.error("STK PUSH FAILED - no CheckoutRequestID: %s", stk_response)
-            return JsonResponse({"status": "error", "message": "STK Push failed"}, status=500)
+            return JsonResponse(
+                {"status": "error", "message": "STK Push failed"},
+                status=500,
+            )
 
         Payment.objects.create(
-            tenant=customer.tenant,
+            tenant=tenant,
             customer=customer,
             amount=package.price,
             package=package,
             router_id=customer.router_id,
             status="pending",
-	    router_sync_status="pending",
+            router_sync_status="pending",
             checkout_request_id=checkout_id,
         )
 
@@ -288,8 +389,10 @@ def grant(request):
 
     except Exception:
         logger.exception("GRANT ERROR")
-        return JsonResponse({"status": "error", "message": "Server error"}, status=500)
-
+        return JsonResponse(
+            {"status": "error", "message": "Server error"},
+            status=500,
+        )
 
 # ===== VERIFY: poll payment status (read-only) =====
 # Activation happens ONLY in the callback. The old verify also activated, which
@@ -298,35 +401,72 @@ def grant(request):
 @csrf_exempt
 @require_http_methods(["POST"])
 def verify(request):
+    tenant = _active_payment_tenant(request)
+    if tenant is None:
+        return JsonResponse(
+            {"Status": "danger", "Message": "ISP site unavailable"},
+            status=404,
+        )
+
     try:
         data = json.loads(request.body.decode("utf-8"))
-    except json.JSONDecodeError:
-        return JsonResponse({"Status": "danger", "Message": "Invalid JSON"}, status=400)
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse(
+            {"Status": "danger", "Message": "Invalid JSON"},
+            status=400,
+        )
 
     try:
         account_number = data.get("account_number")
         checkout_id = data.get("checkout_request_id")
 
-        if not account_number:
+        if not account_number or not checkout_id:
             return JsonResponse(
-                {"Status": "danger", "Message": "Account number required"}, status=400
+                {
+                    "Status": "danger",
+                    "Message": "Account number and checkout ID are required",
+                },
+                status=400,
             )
 
-        customer = Customer.objects.filter(account_number=account_number).first()
-        if not customer:
-            return JsonResponse({"Status": "danger", "Message": "Account not found"}, status=404)
+        customer = Customer.objects.filter(
+            tenant=tenant,
+            account_number=account_number,
+        ).first()
 
-        if checkout_id:
-            payment = Payment.objects.filter(
-                customer=customer, checkout_request_id=checkout_id
-            ).first()
-        else:
-            # Legacy fallback: most recent completed payment.
-            payment = Payment.objects.filter(
-                customer=customer, status="completed"
-            ).order_by("-completed_at").first()
+        if customer is None:
+            return JsonResponse(
+                {"Status": "danger", "Message": "Account not found"},
+                status=404,
+            )
 
-        if payment and payment.status == "completed":
+        payment = Payment.objects.filter(
+            tenant=tenant,
+            customer=customer,
+            checkout_request_id=checkout_id,
+        ).first()
+
+        if payment is None:
+            return JsonResponse(
+                {"Status": "danger", "Message": "Payment not found"},
+                status=404,
+            )
+
+        if payment.status == "completed":
+            if (
+                payment.tenant_id != customer.tenant_id
+                or payment.package_id is None
+                or payment.package.tenant_id != tenant.pk
+            ):
+                logger.error(
+                    "Verification rejected for inconsistent payment %s",
+                    payment.pk,
+                )
+                return JsonResponse(
+                    {"Status": "danger", "Message": "Payment record invalid"},
+                    status=400,
+                )
+
             customer.refresh_from_db()
             username, password = _credentials(customer)
             return JsonResponse({
@@ -334,21 +474,29 @@ def verify(request):
                 "username": username,
                 "tyhK": password,
                 "service_type": customer.service_type,
-                "expires": customer.expiry_date.isoformat() if customer.expiry_date else None,
+                "expires": (
+                    customer.expiry_date.isoformat()
+                    if customer.expiry_date else None
+                ),
             })
 
-        if payment and payment.status == "failed":
+        if payment.status == "failed":
             return JsonResponse({
                 "Status": "danger",
                 "Message": "Payment was not successful. Please try again.",
             })
 
-        return JsonResponse({"Status": "pending", "Message": "Payment verification in progress"})
+        return JsonResponse({
+            "Status": "pending",
+            "Message": "Payment verification in progress",
+        })
 
     except Exception:
         logger.exception("VERIFY ERROR")
-        return JsonResponse({"Status": "danger", "Message": "Server error"}, status=500)
-
+        return JsonResponse(
+            {"Status": "danger", "Message": "Server error"},
+            status=500,
+        )
 
 # ===== DEACTIVATE EXPIRED (hotspot + PPPoE) =====
 # Protected endpoint: POST requests must include the X-Cron-Secret header.
@@ -491,42 +639,67 @@ def redeem_voucher(request):
 @csrf_exempt
 @require_http_methods(["POST"])
 def redeem_mpesa_code(request):
+    tenant = _active_payment_tenant(request)
+    if tenant is None:
+        return JsonResponse(
+            {"status": "error", "message": "ISP site unavailable"},
+            status=404,
+        )
+
     try:
-        data = json.loads(request.body)
+        data = json.loads(request.body.decode("utf-8"))
         mpesa_code = (data.get("mpesa_code") or "").strip().upper()
 
         if not mpesa_code:
             return JsonResponse(
-                {"status": "error", "message": "M-Pesa code required"}, status=400
+                {"status": "error", "message": "M-Pesa code required"},
+                status=400,
             )
 
         payment = (
-            Payment.objects.select_related("customer")
-            .filter(mpesa_code=mpesa_code)
+            Payment.objects.select_related("customer", "package")
+            .filter(tenant=tenant, mpesa_code=mpesa_code)
             .first()
         )
-        if not payment:
+
+        if payment is None:
             return JsonResponse(
-                {"status": "error", "message": "Invalid or unknown M-Pesa code"}, status=404
+                {"status": "error", "message": "Invalid or unknown M-Pesa code"},
+                status=404,
             )
 
         if payment.status != "completed":
             return JsonResponse(
-                {"status": "error", "message": "Payment not completed"}, status=400
+                {"status": "error", "message": "Payment not completed"},
+                status=400,
             )
 
         customer = payment.customer
-        if not customer.package:
+        package = payment.package
+
+        if (
+            payment.tenant_id != tenant.pk
+            or customer.tenant_id != tenant.pk
+            or package is None
+            or package.tenant_id != tenant.pk
+            or customer.package_id != package.pk
+        ):
+            logger.error(
+                "Receipt redemption rejected for inconsistent payment %s",
+                payment.pk,
+            )
             return JsonResponse(
-                {"status": "error", "message": "No package assigned"}, status=400
+                {"status": "error", "message": "Payment record invalid"},
+                status=400,
             )
 
         if not customer.is_active or customer.is_expired():
             return JsonResponse(
-                {"status": "error", "message": "This code's package has expired"}, status=400
+                {"status": "error", "message": "This code's package has expired"},
+                status=400,
             )
 
-        # Make sure the router has the account (idempotent).
+        # This endpoint restores credentials only; it never extends expiry.
         if not sync_customer_to_router(customer):
             return JsonResponse(
                 {"status": "error", "message": "Could not reach the router, try again"},
@@ -541,10 +714,17 @@ def redeem_mpesa_code(request):
             "service_type": customer.service_type,
         })
 
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse(
+            {"status": "error", "message": "Invalid JSON"},
+            status=400,
+        )
     except Exception:
         logger.exception("M-Pesa redemption error")
-        return JsonResponse({"status": "error", "message": "Server error"}, status=500)
-
+        return JsonResponse(
+            {"status": "error", "message": "Server error"},
+            status=500,
+        )
 
 # ===== MIKROTIK STATUS =====
 
