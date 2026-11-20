@@ -53,6 +53,7 @@ class Customer(models.Model):
     mac_address = models.CharField(max_length=17, blank=True, null=True)
     ip_address = models.GenericIPAddressField(blank=True, null=True)
     router_id = models.IntegerField(default=2)
+    mikrotik_router = models.ForeignKey("core.Router", on_delete=models.PROTECT, null=True, blank=True, related_name="customers")
 
     # --- NEW ---
     service_type = models.CharField(max_length=10, choices=SERVICE_CHOICES, default="hotspot")
@@ -82,6 +83,11 @@ class Customer(models.Model):
 
     def __str__(self):
         return f"{self.username} ({self.phone})"
+
+    def save(self, *args, **kwargs):
+        if self.mikrotik_router_id is None and self.tenant_id and kwargs.get("update_fields") is None:
+            self.mikrotik_router = _assign_router(self.tenant_id, self.router_id)
+        super().save(*args, **kwargs)
 
     def is_expired(self):
         from django.utils import timezone
@@ -114,6 +120,7 @@ class Payment(models.Model):
         blank=True,
     )
     router_id = models.IntegerField(default=2)
+    mikrotik_router = models.ForeignKey("core.Router", on_delete=models.PROTECT, null=True, blank=True, related_name="payments")
 
     status = models.CharField(
         max_length=20,
@@ -137,6 +144,83 @@ class Payment(models.Model):
     created_at = models.DateTimeField(auto_now_add=True)
     completed_at = models.DateTimeField(null=True, blank=True)
 
+    def save(self, *args, **kwargs):
+        if self.mikrotik_router_id is None and kwargs.get("update_fields") is None:
+            if self.customer_id and self.customer.mikrotik_router_id:
+                self.mikrotik_router_id = self.customer.mikrotik_router_id
+            elif self.tenant_id:
+                self.mikrotik_router = _assign_router(self.tenant_id, self.router_id)
+        super().save(*args, **kwargs)
+
     def __str__(self):
         return f"{self.customer.phone} - {self.amount} ({self.status})"
 
+
+
+# =========================
+# TENANT-OWNED MIKROTIK ROUTERS
+# =========================
+from django.core.validators import MaxValueValidator, MinValueValidator  # noqa: E402
+
+from .crypto import decrypt_secret, encrypt_secret  # noqa: E402
+from .router_validators import validate_router_host  # noqa: E402
+
+
+class Router(models.Model):
+    tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT, related_name="routers")
+    name = models.CharField(max_length=100)
+    description = models.CharField(max_length=255, blank=True)
+
+    host = models.CharField(max_length=253, validators=[validate_router_host])
+    api_port = models.PositiveIntegerField(default=8728, validators=[MinValueValidator(1), MaxValueValidator(65535)])
+    use_ssl = models.BooleanField(default=False)
+    username = models.CharField(max_length=64)
+    password_encrypted = models.TextField(blank=True, editable=False)
+
+    is_enabled = models.BooleanField(default=True)
+    is_default = models.BooleanField(default=False)
+    # Maps the legacy integer router_id on Customer/Payment to this router.
+    legacy_router_id = models.PositiveIntegerField(null=True, blank=True)
+
+    last_test_at = models.DateTimeField(null=True, blank=True)
+    last_test_ok = models.BooleanField(null=True, blank=True)
+    last_test_message = models.CharField(max_length=200, blank=True)
+
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ["name"]
+        constraints = [
+            models.UniqueConstraint(fields=["tenant", "name"], name="unique_router_name_per_tenant"),
+            models.UniqueConstraint(
+                fields=["tenant", "legacy_router_id"],
+                condition=Q(legacy_router_id__isnull=False),
+                name="unique_router_legacy_id_per_tenant",
+            ),
+            models.UniqueConstraint(
+                fields=["tenant"], condition=Q(is_default=True),
+                name="one_default_router_per_tenant",
+            ),
+        ]
+
+    def __str__(self):
+        return self.name
+
+    def set_password(self, raw):
+        self.password_encrypted = encrypt_secret(raw)
+
+    def get_password(self):
+        """Decrypt for the connection layer ONLY. Never log, render or return this."""
+        return decrypt_secret(self.password_encrypted)
+
+    @property
+    def has_password(self):
+        return bool(self.password_encrypted)
+
+
+def _assign_router(tenant_id, legacy_router_id):
+    """Router for a new row: the tenant's router with this legacy id, else its default. Never another tenant's."""
+    candidates = Router.objects.filter(tenant_id=tenant_id, is_enabled=True)
+    return (candidates.filter(legacy_router_id=legacy_router_id).first()
+            or candidates.filter(is_default=True).first())

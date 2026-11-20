@@ -607,7 +607,7 @@ def redeem_voucher(request):
                 {"status": "error", "message": "Voucher code required"}, status=400
             )
 
-        if voucher_code == "FREE123":
+        if voucher_code == "FREE123" and getattr(settings, "ENABLE_TEST_VOUCHER", False):
             username = generate_account()
             Customer.objects.create(
                 tenant=default_tenant(),

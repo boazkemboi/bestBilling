@@ -1,0 +1,36 @@
+{% extends "base/base_site.html" %}
+{% block title %}Team | {{ tenant.name }}{% endblock %}
+{% block content %}
+<section class="ba-section"><div class="container">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div><h1 class="h3 mb-0">Team</h1><a class="small" href="{% url 'site:app_home' %}">&larr; Dashboard</a>
+      <span class="small text-muted"> &middot; {{ used }} active member{{ used|pluralize }}{% if limit %} of {{ limit }} allowed{% endif %}</span></div>
+    <a class="btn btn-ba" href="{% url 'team:add' %}"><i class="bi bi-person-plus me-1"></i>Add member</a>
+  </div>
+  <div class="ba-card"><div class="table-responsive"><table class="table ba-table">
+    <thead><tr><th>User</th><th>Role</th><th>Status</th><th>Added</th><th></th></tr></thead>
+    <tbody>
+    {% for m in members %}
+      <tr>
+        <td>{{ m.user.get_username }}{% if m.is_me %} <span class="ba-badge ba-badge-muted">You</span>{% endif %}
+            {% if m.user.email %}<div class="small text-muted">{{ m.user.email }}</div>{% endif %}</td>
+        <td>{{ m.get_role_display }}</td>
+        <td>{% if m.is_active %}<span class="ba-badge ba-badge-success">Active</span>{% else %}<span class="ba-badge ba-badge-muted">Inactive</span>{% endif %}</td>
+        <td class="small text-muted">{{ m.created_at|date:"d M Y" }}</td>
+        <td class="text-nowrap">
+          {% if m.manageable %}
+          <a class="btn btn-sm btn-ba-outline" href="{% url 'team:edit' m.pk %}">Role</a>
+          <a class="btn btn-sm btn-ba-outline" href="{% url 'team:password' m.pk %}">Password</a>
+          <form method="post" action="{% url 'team:toggle' m.pk %}" class="d-inline"
+                {% if m.is_active %}onsubmit="return confirm('Deactivate this member? They will lose access to the dashboard.')"{% endif %}>
+            {% csrf_token %}<button class="btn btn-sm btn-ba-outline" type="submit">{% if m.is_active %}Deactivate{% else %}Reactivate{% endif %}</button></form>
+          {% elif m.is_me and m.role == "owner" %}
+          <a class="btn btn-sm btn-ba-outline" href="{% url 'team:password' m.pk %}">Password</a>
+          {% endif %}
+        </td>
+      </tr>
+    {% endfor %}
+    </tbody></table></div></div>
+  <p class="small text-muted mt-3">Deactivating a member removes their dashboard access only. Subscribers and routers are not affected.</p>
+</div></section>
+{% endblock %}

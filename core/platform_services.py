@@ -165,3 +165,39 @@ def create_tenant_admin(tenant_id, data, actor):
         )
 
     return membership
+
+
+def record_subscription_payment(tenant, amount, reference, actor):
+    """Record a manual SaaS subscription payment and extend the period. Transactional and audited."""
+    from decimal import Decimal
+
+    from tenants.models import TenantPayment
+
+    now = timezone.now()
+    amount = Decimal(str(amount))
+    with transaction.atomic():
+        tenant = Tenant.objects.select_for_update().get(pk=tenant.pk)
+        if tenant.status == "closed":
+            raise TransitionError("A closed tenant cannot be billed.")
+        sub = (TenantSubscription.objects.select_for_update().select_related("plan")
+               .filter(tenant=tenant, status__in=TenantSubscription.CURRENT_STATUSES).first())
+        if sub is None:
+            raise TransitionError("Assign a subscription before recording a payment.")
+        if amount < sub.plan.price:
+            raise TransitionError(f"The amount is below the plan price ({sub.plan.currency} {sub.plan.price}).")
+        if TenantPayment.objects.filter(tenant=tenant, provider="manual", provider_reference=reference).exists():
+            raise TransitionError("This reference has already been recorded.")
+        days = 365 if sub.plan.billing_cycle == "annual" else 30
+        if sub.current_period_end < now:
+            sub.current_period_start = now
+        sub.current_period_end = max(sub.current_period_end, now) + timedelta(days=days)
+        sub.status = TenantSubscription.Status.ACTIVE
+        sub.trial_end = None
+        sub.save(update_fields=["status", "current_period_start", "current_period_end", "trial_end"])
+        payment = TenantPayment.objects.create(
+            tenant=tenant, subscription=sub, amount=amount, currency=sub.plan.currency,
+            provider="manual", provider_reference=reference,
+            status=TenantPayment.Status.COMPLETED, paid_at=now)
+        audit(actor, tenant, CHANGE, f"Payment recorded: {sub.plan.currency} {amount} ref {reference}; "
+                                     f"active until {sub.current_period_end:%Y-%m-%d}")
+    return payment

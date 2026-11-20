@@ -1,0 +1,33 @@
+{% extends "base/base_site.html" %}
+{% block title %}Routers | {{ tenant.name }}{% endblock %}
+{% block content %}
+<section class="ba-section"><div class="container">
+  <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div><h1 class="h3 mb-0">Routers</h1><a class="small" href="{% url 'site:app_home' %}">&larr; Dashboard</a> &middot; <a class="small" href="{% url 'sync:monitor' %}">Sync monitor</a></div>
+    <a class="btn btn-ba" href="{% url 'routers:create' %}"><i class="bi bi-plus-lg me-1"></i>Add router</a>
+  </div>
+  <div class="ba-card"><div class="table-responsive"><table class="table ba-table">
+    <thead><tr><th>Name</th><th>Address</th><th>User</th><th>Status</th><th>Last test</th><th></th></tr></thead>
+    <tbody>
+    {% for r in routers %}
+      <tr>
+        <td>{{ r.name }}{% if r.is_default %} <span class="ba-badge ba-badge-muted">Default</span>{% endif %}
+            {% if r.description %}<div class="small text-muted">{{ r.description }}</div>{% endif %}</td>
+        <td>{{ r.host }}:{{ r.api_port }}{% if r.use_ssl %} <span class="ba-badge ba-badge-muted">SSL</span>{% endif %}</td>
+        <td>{{ r.username }} <span class="small text-muted">{% if r.has_password %}&middot; password set{% else %}&middot; no password{% endif %}</span></td>
+        <td>{% if r.is_enabled %}<span class="ba-badge ba-badge-success">Enabled</span>{% else %}<span class="ba-badge ba-badge-muted">Disabled</span>{% endif %}</td>
+        <td>{% if r.last_test_at %}
+              <span class="ba-badge {% if r.last_test_ok %}ba-badge-success{% else %}ba-badge-danger{% endif %}">{% if r.last_test_ok %}OK{% else %}Failed{% endif %}</span>
+              <div class="small text-muted">{{ r.last_test_at|date:"d M H:i" }} &middot; {{ r.last_test_message }}</div>
+            {% else %}<span class="text-muted small">Not tested</span>{% endif %}</td>
+        <td class="text-nowrap">
+          <form method="post" action="{% url 'routers:test' r.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-ba" type="submit" data-once>Test</button></form>
+          <a class="btn btn-sm btn-ba-outline" href="{% url 'routers:edit' r.pk %}">Edit</a>
+          <form method="post" action="{% url 'routers:toggle' r.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-ba-outline" type="submit">{% if r.is_enabled %}Disable{% else %}Enable{% endif %}</button></form>
+        </td>
+      </tr>
+    {% empty %}<tr><td colspan="6" class="ba-empty"><i class="bi bi-router"></i>No routers yet. Add the MikroTik router that serves your subscribers.</td></tr>{% endfor %}
+    </tbody></table></div></div>
+  <p class="small text-muted mt-3">The router must be reachable from our servers (for example over WireGuard). Passwords are stored encrypted and are never displayed.</p>
+</div></section>
+{% endblock %}

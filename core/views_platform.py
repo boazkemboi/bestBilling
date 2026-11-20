@@ -223,3 +223,26 @@ def administrator_create(request, pk):
         "tenant": tenant,
         "form": form,
     })
+
+
+from .forms_platform import PaymentRecordForm  # noqa: E402
+
+
+@platform_view
+def payment_record(request, pk):
+    tenant = get_object_or_404(Tenant, pk=pk)
+    form = PaymentRecordForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        try:
+            svc.record_subscription_payment(tenant, form.cleaned_data["amount"],
+                                            form.cleaned_data["reference"], request.user)
+        except svc.TransitionError as exc:
+            form.add_error(None, str(exc))
+        else:
+            messages.success(request, "Payment recorded and subscription extended.")
+            tenant.refresh_from_db()
+            if tenant.status == "suspended":
+                messages.info(request, "This ISP is still suspended. Reactivate it when ready.")
+            return redirect("platform:tenant_detail", pk=tenant.pk)
+    return _form_page(request, form, f"Record payment for {tenant.name}", "Record payment", "platform:tenant_list",
+                      "Use for M-Pesa or bank payments received outside the system. The amount must cover the plan price.")

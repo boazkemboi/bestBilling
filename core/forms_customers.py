@@ -2,7 +2,7 @@ from django import forms
 from django.core.exceptions import ValidationError
 from django.db.models import Q
 
-from .models import Customer, Package
+from .models import Customer, Package, Router
 
 
 class CustomerCreateForm(forms.ModelForm):
@@ -25,7 +25,7 @@ class CustomerCreateForm(forms.ModelForm):
             "package",
             "mac_address",
             "ip_address",
-            "router_id",
+            "mikrotik_router",
             "pppoe_username",
             "pppoe_password",
         ]
@@ -50,7 +50,10 @@ class CustomerCreateForm(forms.ModelForm):
         self.fields["pppoe_username"].required = False
         self.fields["pppoe_password"].required = False
 
-        self.fields["router_id"].initial = 2
+        self.fields["mikrotik_router"].queryset = Router.objects.filter(tenant=tenant, is_enabled=True).order_by("name")
+        self.fields["mikrotik_router"].required = False
+        self.fields["mikrotik_router"].empty_label = "Default router"
+        self.fields["mikrotik_router"].label = "Router"
 
         self.fields["service_type"].widget.attrs["class"] = "form-select"
 
@@ -98,6 +101,11 @@ class CustomerCreateForm(forms.ModelForm):
     def clean(self):
         cleaned = super().clean()
 
+        from .limits import check_can_add
+        limit_msg = check_can_add(self.tenant, "customers")
+        if limit_msg:
+            raise ValidationError(limit_msg)
+
         package = cleaned.get("package")
         service_type = cleaned.get("service_type")
 
@@ -144,7 +152,7 @@ class CustomerUpdateForm(forms.ModelForm):
             "package",
             "mac_address",
             "ip_address",
-            "router_id",
+            "mikrotik_router",
             "pppoe_username",
         ]
 
@@ -165,6 +173,10 @@ class CustomerUpdateForm(forms.ModelForm):
         self.fields["mac_address"].required = False
         self.fields["ip_address"].required = False
         self.fields["pppoe_username"].required = False
+        self.fields["mikrotik_router"].queryset = Router.objects.filter(tenant=tenant).order_by("name")
+        self.fields["mikrotik_router"].required = False
+        self.fields["mikrotik_router"].empty_label = "Default router"
+        self.fields["mikrotik_router"].label = "Router"
 
         for field in self.fields.values():
             if isinstance(field.widget, forms.Select):

@@ -1,0 +1,32 @@
+{% extends "base/base_site.html" %}
+{% block title %}Router sync | {{ tenant.name }}{% endblock %}
+{% block content %}
+<section class="ba-section"><div class="container">
+  <div class="mb-3"><h1 class="h3 mb-0">Router synchronisation</h1>
+    <a class="small" href="{% url 'site:app_home' %}">&larr; Dashboard</a> &middot; <a class="small" href="{% url 'routers:list' %}">Routers</a></div>
+  <div class="row g-3 mb-4">
+    <div class="col-6 col-lg-3"><div class="ba-card ba-stat"><div class="ba-stat-label">Synchronised</div><div class="ba-stat-value">{{ counts.succeeded }}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="ba-card ba-stat"><div class="ba-stat-label">Pending</div><div class="ba-stat-value">{{ counts.pending }}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="ba-card ba-stat"><div class="ba-stat-label">Failed</div><div class="ba-stat-value">{{ counts.failed }}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="ba-card ba-stat"><div class="ba-stat-label">Not required</div><div class="ba-stat-value">{{ counts.not_required }}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="ba-card ba-stat"><div class="ba-stat-label">Overdue for disconnect</div><div class="ba-stat-value">{{ overdue }}</div></div></div>
+    <div class="col-6 col-lg-3"><div class="ba-card ba-stat"><div class="ba-stat-label">Active, no router</div><div class="ba-stat-value">{{ no_router }}</div></div></div>
+  </div>
+  <div class="ba-card">
+    <div class="ba-card-header">Payments needing synchronisation</div>
+    <div class="table-responsive"><table class="table ba-table">
+      <thead><tr><th>Payment</th><th>Subscriber</th><th>Package</th><th>Router</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+      {% for p in problems %}
+        <tr><td>#{{ p.pk }}<div class="small text-muted">{{ p.completed_at|date:"d M H:i" }}</div></td>
+            <td>{{ p.customer.name|default:p.customer.username }}<div class="small text-muted">{{ p.customer.account_number|default:p.customer.username }}</div></td>
+            <td>{{ p.package.name|default:"-" }}</td>
+            <td>{{ p.mikrotik_router.name|default:"None" }}</td>
+            <td>{% include "partials/status_badge.html" with status=p.router_sync_status %}</td>
+            <td>{% if can_retry %}<form method="post" action="{% url 'sync:retry' p.pk %}">{% csrf_token %}<button class="btn btn-sm btn-ba" type="submit" data-once>Retry</button></form>{% endif %}</td></tr>
+      {% empty %}<tr><td colspan="6" class="ba-empty"><i class="bi bi-check-circle"></i>Everything is synchronised.</td></tr>{% endfor %}
+      </tbody></table></div>
+  </div>
+  <p class="small text-muted mt-3">Expired subscribers are disconnected by the scheduled expiry job. A retry only applies to active, unexpired subscribers.</p>
+</div></section>
+{% endblock %}

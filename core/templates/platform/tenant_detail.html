@@ -30,7 +30,7 @@
 
   <div class="row g-3">
     <div class="col-lg-6"><div class="ba-card h-100">
-      <div class="ba-card-header">Subscription <a class="small" href="{% url 'platform:subscription_assign' tenant.pk %}">Change</a></div>
+      <div class="ba-card-header">Subscription <span><a class="small" href="{% url 'platform:payment_record' tenant.pk %}">Record payment</a> &middot; <a class="small" href="{% url 'platform:subscription_assign' tenant.pk %}">Change</a></span></div>
       <div class="ba-card-body">
         {% if subscription %}
           <p class="mb-1"><strong>{{ subscription.plan.name }}</strong> {% include "platform/_badge.html" with status=subscription.status %}</p>

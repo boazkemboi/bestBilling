@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views_account, views_customers, views_packages, views_public
+from . import views_account, views_customers, views_packages, views_payments, views_public
 
 app_name = "site"
 
@@ -14,6 +14,8 @@ urlpatterns = [
     path("login/", views_account.login_view, name="login"),
     path("logout/", views_account.logout_view, name="logout"),
     path("app/", views_account.app_home, name="app_home"),
+    path("app/payments/", views_payments.payment_list, name="payment_list"),
+    path("app/payments/<int:payment_id>/", views_payments.payment_detail, name="payment_detail"),
 
     path("app/packages/", views_packages.package_list, name="package_list"),
     path("app/packages/new/", views_packages.package_create, name="package_create"),

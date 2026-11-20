@@ -288,3 +288,6 @@ TENANT_MIDDLEWARE_ENABLED = env_bool(
 LOGIN_URL = "/login/"
 
 LOGIN_REDIRECT_URL = "/app/"
+
+# The hardcoded FREE123 test voucher is OFF unless explicitly enabled.
+ENABLE_TEST_VOUCHER = os.environ.get("ENABLE_TEST_VOUCHER", "0") == "1"

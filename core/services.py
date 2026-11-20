@@ -14,6 +14,7 @@ from django.utils import timezone
 from .mikrotik import create_user, disable_user, enable_user
 from .mikrotik_pppoe import pppoe_disable, pppoe_upsert
 from .models import Customer
+from .router_ops import resolve_router, use_router
 from .tenant_utils import default_tenant
 
 logger = logging.getLogger(__name__)
@@ -80,7 +81,7 @@ def activate_customer(customer, package):
     customer.save()
     return customer
 
-def sync_customer_to_router(customer):
+def _sync_customer_to_router_unrouted(customer):
     """Idempotent: safe to retry. Returns True/False."""
     package = customer.package
     profile = (package.mikrotik_profile if package else None) or "default"
@@ -98,7 +99,27 @@ def sync_customer_to_router(customer):
     return bool(created and enabled)
 
 
-def deactivate_customer_on_router(customer):
+def _deactivate_customer_on_router_unrouted(customer):
     if customer.service_type == "pppoe":
         return pppoe_disable(customer.pppoe_username)
     return disable_user(customer.username)
+
+
+
+def sync_customer_to_router(customer):
+    """Sync on the customer's own tenant router. Fails safely (False) if none is usable."""
+    router = resolve_router(customer)
+    if router is None:
+        logger.error("No usable router for customer id=%s (tenant %s)", customer.pk, customer.tenant_id)
+        return False
+    with use_router(router):
+        return _sync_customer_to_router_unrouted(customer)
+
+
+def deactivate_customer_on_router(customer):
+    router = resolve_router(customer)
+    if router is None:
+        logger.error("No usable router for customer id=%s (tenant %s)", customer.pk, customer.tenant_id)
+        return False
+    with use_router(router):
+        return _deactivate_customer_on_router_unrouted(customer)

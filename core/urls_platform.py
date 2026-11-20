@@ -14,6 +14,7 @@ urlpatterns = [
     path("tenants/<uuid:pk>/domains/add/", v.domain_add, name="domain_add"),
     path("tenants/<uuid:pk>/subscription/", v.subscription_assign, name="subscription_assign"),
     path("domains/<int:pk>/toggle-verified/", v.domain_toggle, name="domain_toggle"),
+    path("tenants/<uuid:pk>/payment/", v.payment_record, name="payment_record"),
     path("plans/", v.plan_list, name="plan_list"),
     path("plans/new/", v.plan_edit, name="plan_new"),
     path("plans/<int:pk>/edit/", v.plan_edit, name="plan_edit"),

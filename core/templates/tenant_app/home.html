@@ -23,6 +23,17 @@
         <a href="{% url 'site:package_list' %}" class="btn btn-outline-primary">
           <i class="bi bi-box-seam me-1"></i> Manage packages
         </a>
+        {% if membership.role == "owner" or membership.role == "admin" %}
+        <a href="{% url 'routers:list' %}" class="btn btn-outline-primary"><i class="bi bi-router me-1"></i> Routers</a>
+        {% endif %}
+        <a href="{% url 'sync:monitor' %}" class="btn btn-outline-primary"><i class="bi bi-arrow-repeat me-1"></i> Router sync</a>
+        {% if membership.role == "owner" or membership.role == "admin" %}
+        <a href="{% url 'team:list' %}" class="btn btn-outline-primary"><i class="bi bi-people-fill me-1"></i> Team</a>
+        <a href="{% url 'export:customers' %}" class="btn btn-outline-primary"><i class="bi bi-download me-1"></i> Customers CSV</a>
+        {% endif %}
+        {% if membership.role == "owner" or membership.role == "admin" or membership.role == "finance" %}
+        <a href="{% url 'export:payments' %}" class="btn btn-outline-primary"><i class="bi bi-download me-1"></i> Payments CSV</a>
+        {% endif %}
         <form method="post" action="{% url 'site:logout' %}">
         {% csrf_token %}
         <button class="btn btn-outline-secondary" type="submit">
@@ -133,7 +144,12 @@
 
     <div class="card border-0 shadow-sm">
       <div class="card-header bg-white py-3">
-        <h2 class="h5 fw-bold mb-0">Recent payments</h2>
+        <div class="d-flex justify-content-between align-items-center">
+          <h2 class="h5 fw-bold mb-0">Recent payments</h2>
+          <a href="{% url 'site:payment_list' %}" class="btn btn-sm btn-outline-primary">
+            View all payments
+          </a>
+        </div>
       </div>
 
       <div class="card-body p-0">

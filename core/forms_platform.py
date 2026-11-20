@@ -165,3 +165,15 @@ class AdministratorCreateForm(forms.Form):
                 self.add_error("password", exc)
 
         return data
+
+
+class PaymentRecordForm(forms.Form):
+    amount = forms.DecimalField(min_value=0.01, max_digits=10, decimal_places=2)
+    reference = forms.CharField(max_length=100, label="M-Pesa / bank reference")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        style(self)
+
+    def clean_reference(self):
+        return self.cleaned_data["reference"].strip().upper()

@@ -1,0 +1,102 @@
+{% extends "base/base_site.html" %}
+
+{% block title %}Payment {{ payment.pk }} | {{ tenant.name }}{% endblock %}
+
+{% block content %}
+<section class="py-4 py-lg-5">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+      <div>
+        <div class="text-muted small">PAYMENT RECORD</div>
+        <h1 class="h3 fw-bold mb-1">Payment #{{ payment.pk }}</h1>
+        <p class="text-muted mb-0">{{ payment.created_at|date:"d M Y, H:i" }}</p>
+      </div>
+      <a href="{% url 'site:payment_list' %}" class="btn btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i> All payments
+      </a>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white py-3">
+            <h2 class="h5 fw-bold mb-0">Transaction details</h2>
+          </div>
+          <div class="card-body">
+            <dl class="row mb-0">
+              <dt class="col-sm-5 text-muted">Amount</dt>
+              <dd class="col-sm-7 fw-bold">{{ tenant.currency }} {{ payment.amount|floatformat:2 }}</dd>
+
+              <dt class="col-sm-5 text-muted">Payment status</dt>
+              <dd class="col-sm-7">
+                {% if payment.status == "completed" %}
+                  <span class="badge text-bg-success">Completed</span>
+                {% elif payment.status == "pending" %}
+                  <span class="badge text-bg-warning">Pending</span>
+                {% else %}
+                  <span class="badge text-bg-danger">Failed</span>
+                {% endif %}
+              </dd>
+
+              <dt class="col-sm-5 text-muted">M-Pesa receipt</dt>
+              <dd class="col-sm-7">{{ payment.mpesa_code|default:"—" }}</dd>
+
+              <dt class="col-sm-5 text-muted">Checkout request ID</dt>
+              <dd class="col-sm-7 text-break">{{ payment.checkout_request_id|default:"—" }}</dd>
+
+              <dt class="col-sm-5 text-muted">Package</dt>
+              <dd class="col-sm-7">{{ payment.package.name|default:"—" }}</dd>
+
+              <dt class="col-sm-5 text-muted">Router ID</dt>
+              <dd class="col-sm-7">{{ payment.router_id }}</dd>
+
+              <dt class="col-sm-5 text-muted">Created</dt>
+              <dd class="col-sm-7">{{ payment.created_at|date:"d M Y, H:i:s" }}</dd>
+
+              <dt class="col-sm-5 text-muted">Completed</dt>
+              <dd class="col-sm-7">
+                {% if payment.completed_at %}{{ payment.completed_at|date:"d M Y, H:i:s" }}{% else %}—{% endif %}
+              </dd>
+
+              <dt class="col-sm-5 text-muted">Router synchronization</dt>
+              <dd class="col-sm-7">
+                {{ payment.get_router_sync_status_display }}
+              </dd>
+            </dl>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="card border-0 shadow-sm">
+          <div class="card-header bg-white py-3">
+            <h2 class="h5 fw-bold mb-0">Subscriber</h2>
+          </div>
+          <div class="card-body">
+            <div class="fw-bold">{{ payment.customer.name|default:payment.customer.username }}</div>
+            <div class="text-muted small mb-3">{{ payment.customer.phone }}</div>
+
+            <dl class="row mb-0">
+              <dt class="col-5 text-muted">Account</dt>
+              <dd class="col-7">{{ payment.customer.account_number|default:"—" }}</dd>
+
+              <dt class="col-5 text-muted">Username</dt>
+              <dd class="col-7">{{ payment.customer.username|default:"—" }}</dd>
+
+              <dt class="col-5 text-muted">Service</dt>
+              <dd class="col-7">{{ payment.customer.get_service_type_display|default:payment.customer.service_type }}</dd>
+            </dl>
+
+            <a href="{% url 'site:customer_detail' payment.customer.pk %}"
+               class="btn btn-outline-primary btn-sm mt-3">View subscriber</a>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <p class="text-muted small mt-3 mb-0">
+      This page is read-only. Payment status and subscriber activation are controlled by the payment processing workflow.
+    </p>
+  </div>
+</section>
+{% endblock %}
