@@ -38,8 +38,11 @@
                 {% endif %}
               </dd>
 
-              <dt class="col-sm-5 text-muted">M-Pesa receipt</dt>
-              <dd class="col-sm-7">{{ payment.mpesa_code|default:"—" }}</dd>
+              <dt class="col-sm-5 text-muted">Payment method</dt>
+	      <dd class="col-sm-7">{{ payment.get_payment_method_display }}</dd>
+
+	      <dt class="col-sm-5 text-muted">Payment reference</dt>
+	      <dd class="col-sm-7">{{ payment.payment_reference|default:payment.mpesa_code|default:"—" }}</dd>
 
               <dt class="col-sm-5 text-muted">Checkout request ID</dt>
               <dd class="col-sm-7 text-break">{{ payment.checkout_request_id|default:"—" }}</dd>

@@ -79,7 +79,7 @@
               <th class="ps-3">Customer</th>
               <th>Package</th>
               <th>Amount</th>
-              <th>M-Pesa receipt</th>
+              <th>Payment method / reference</th>
               <th>Payment</th>
               <th>Router sync</th>
               <th>Date</th>
@@ -98,7 +98,12 @@
                 <div class="small text-muted">{{ payment.customer.get_service_type_display|default:payment.customer.service_type }}</div>
               </td>
               <td class="fw-semibold">{{ tenant.currency }} {{ payment.amount|floatformat:2 }}</td>
-              <td>{{ payment.mpesa_code|default:"—" }}</td>
+              <td>
+          {{ payment.get_payment_method_display }}
+          <div class="small text-muted">
+              {{ payment.payment_reference|default:payment.mpesa_code|default:"—" }}
+          </div>
+	      </td>
               <td>
                 {% if payment.status == "completed" %}
                   <span class="badge text-bg-success">Completed</span>

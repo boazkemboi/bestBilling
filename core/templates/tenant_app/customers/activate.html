@@ -1,0 +1,118 @@
+{% extends "base/base_site.html" %}
+
+{% block title %}Activate {{ customer.username }} | {{ tenant.name }}{% endblock %}
+
+{% block content %}
+<section class="py-4 py-lg-5">
+  <div class="container">
+    <div class="mb-4">
+      <a href="{% url 'site:customer_detail' customer.pk %}"
+         class="text-decoration-none small">
+        <i class="bi bi-arrow-left me-1"></i> Back to subscriber
+      </a>
+      <h1 class="h3 fw-bold mt-2 mb-1">
+        Activate / Renew subscription
+      </h1>
+      <p class="text-muted mb-0">
+        {{ customer.name|default:customer.username }}
+        · {{ customer.get_service_type_display }}
+      </p>
+    </div>
+
+    <div class="row g-4">
+      <div class="col-lg-7">
+        <div class="card border-0 shadow-sm">
+          <div class="card-body p-4">
+            <h2 class="h5 fw-bold mb-3">Record payment and activate</h2>
+
+            <form method="post">
+              {% csrf_token %}
+
+              {% if form.non_field_errors %}
+                <div class="alert alert-danger">
+                  {{ form.non_field_errors }}
+                </div>
+              {% endif %}
+
+              <div class="mb-3">
+                <label class="form-label" for="{{ form.package.id_for_label }}">
+                  {{ form.package.label }}
+                </label>
+                {{ form.package }}
+                {% for error in form.package.errors %}
+                  <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+              </div>
+
+              <div class="mb-3">
+                <label class="form-label" for="{{ form.payment_method.id_for_label }}">
+                  Payment method
+                </label>
+                {{ form.payment_method }}
+                {% for error in form.payment_method.errors %}
+                  <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+              </div>
+
+              <div class="mb-4">
+                <label class="form-label" for="{{ form.payment_reference.id_for_label }}">
+                  {{ form.payment_reference.label }}
+                </label>
+                {{ form.payment_reference }}
+                {% for error in form.payment_reference.errors %}
+                  <div class="text-danger small mt-1">{{ error }}</div>
+                {% endfor %}
+              </div>
+
+              <div class="alert alert-info small">
+                The selected package price will be recorded as a completed
+                payment. The subscriber's expiry will be extended according
+                to the package duration.
+              </div>
+
+              <button type="submit" class="btn btn-success">
+                <i class="bi bi-check-circle me-1"></i>
+                Confirm payment and activate
+              </button>
+
+              <a href="{% url 'site:customer_detail' customer.pk %}"
+                 class="btn btn-outline-secondary ms-2">
+                Cancel
+              </a>
+            </form>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-5">
+        <div class="card border-0 shadow-sm">
+          <div class="card-body p-4">
+            <h2 class="h5 fw-bold mb-3">Current subscription</h2>
+            <p class="mb-1 text-muted small">Subscriber</p>
+            <p class="fw-semibold">{{ customer.username }}</p>
+
+            <p class="mb-1 text-muted small">Current package</p>
+            <p class="fw-semibold">{{ customer.package.name|default:"None" }}</p>
+
+            <p class="mb-1 text-muted small">Current expiry</p>
+            <p class="fw-semibold">
+              {% if customer.expiry_date %}
+                {{ customer.expiry_date|date:"d M Y, H:i" }}
+              {% else %}
+                Not set
+              {% endif %}
+            </p>
+
+            <p class="mb-1 text-muted small">Account status</p>
+            {% if customer.is_active %}
+              <span class="badge text-bg-success">Active</span>
+            {% else %}
+              <span class="badge text-bg-secondary">Inactive</span>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

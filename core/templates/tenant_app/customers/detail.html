@@ -92,6 +92,13 @@
             {% endif %}
 
             <hr>
+         {% if request.membership.role == "owner" or request.membership.role == "admin" or request.membership.role == "finance" %}
+            <a href="{% url 'site:customer_activate' customer.pk %}"
+                  class="btn btn-success">
+                 <i class="bi bi-lightning-charge me-1"></i>
+                 {% if customer.is_active %}Renew subscription{% else %}Activate subscription{% endif %}
+            </a>
+                {% endif %}
             <div class="small text-muted">Subscription expiry</div>
             <div class="fw-semibold">
               {% if customer.expiry_date %}

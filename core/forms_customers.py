@@ -251,3 +251,37 @@ class CustomerUpdateForm(forms.ModelForm):
             self.save_m2m()
 
         return customer
+
+class CustomerActivationForm(forms.Form):
+    package = forms.ModelChoiceField(
+        queryset=Package.objects.none(),
+        label="Subscription package",
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
+    payment_method = forms.ChoiceField(
+        choices=[
+            ("cash", "Cash"),
+            ("bank", "Bank"),
+            ("other", "Other"),
+        ],
+        widget=forms.Select(attrs={"class": "form-select"}),
+    )
+
+    payment_reference = forms.CharField(
+        max_length=100,
+        required=False,
+        label="Payment reference / receipt (optional)",
+        widget=forms.TextInput(attrs={
+            "class": "form-control",
+            "placeholder": "Receipt number or transaction reference",
+        }),
+    )
+
+    def __init__(self, *args, tenant, customer, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.fields["package"].queryset = Package.objects.filter(
+            tenant=tenant,
+            is_active=True,
+            service_type=customer.service_type,
+        ).order_by("price", "name")

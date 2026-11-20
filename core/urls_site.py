@@ -43,4 +43,10 @@ urlpatterns = [
         views_customers.customer_edit,
         name="customer_edit",
     ),
+
+    path(
+        "app/customers/<int:customer_id>/activate/",
+        views_customers.customer_activate,
+        name="customer_activate",
+    ),
 ]

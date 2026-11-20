@@ -112,6 +112,22 @@ class Payment(models.Model):
     tenant = models.ForeignKey("tenants.Tenant", on_delete=models.PROTECT, related_name="isp_payments")
     customer = models.ForeignKey(Customer, on_delete=models.CASCADE)
     amount = models.DecimalField(max_digits=8, decimal_places=2)
+    PAYMENT_METHOD_CHOICES = [
+        ("mpesa", "M-Pesa"),
+        ("cash", "Cash"),
+        ("bank", "Bank"),
+        ("other", "Other"),
+    ]
+
+    payment_method = models.CharField(
+        max_length=20,
+        choices=PAYMENT_METHOD_CHOICES,
+        default="mpesa",
+    )
+    payment_reference = models.CharField(
+        max_length=100,
+        blank=True,
+    )
     mpesa_code = models.CharField(max_length=50, blank=True, null=True)
     package = models.ForeignKey(
         Package,

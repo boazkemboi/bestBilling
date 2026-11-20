@@ -1,12 +1,19 @@
 from django.contrib import messages
 from django.core.paginator import Paginator
+from django.db import transaction
 from django.db.models import Q
-from django.shortcuts import redirect, render
+from django.shortcuts import get_object_or_404, redirect, render
+from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
-from .forms_customers import CustomerCreateForm
-from .models import Customer
+from .forms_customers import (
+    CustomerActivationForm,
+    CustomerCreateForm,
+    CustomerUpdateForm,
+)
+from .models import Customer, Package, Payment
 from .permissions import tenant_member_required
+from .services import activate_customer, sync_customer_to_router
 
 
 @tenant_member_required()
@@ -73,10 +80,6 @@ def customer_create(request):
     })
 
 
-from django.shortcuts import get_object_or_404
-from .forms_customers import CustomerUpdateForm
-
-
 @tenant_member_required()
 def customer_detail(request, customer_id):
     customer = get_object_or_404(
@@ -124,6 +127,106 @@ def customer_edit(request, customer_id):
     return render(
         request,
         "tenant_app/customers/edit.html",
+        {
+            "tenant": request.tenant,
+            "customer": customer,
+            "form": form,
+        },
+    )
+
+@tenant_member_required("owner", "admin", "finance")
+@require_http_methods(["GET", "POST"])
+def customer_activate(request, customer_id):
+    customer = get_object_or_404(
+        Customer.objects.filter(tenant=request.tenant),
+        pk=customer_id,
+    )
+
+    form = CustomerActivationForm(
+        request.POST or None,
+        tenant=request.tenant,
+        customer=customer,
+    )
+
+    if request.method == "POST" and form.is_valid():
+        payment = None
+
+        try:
+            with transaction.atomic():
+                customer = Customer.objects.select_for_update().get(
+                    pk=customer.pk,
+                    tenant=request.tenant,
+                )
+
+                # Revalidate the selected package against the locked customer.
+                package = Package.objects.get(
+                    pk=form.cleaned_data["package"].pk,
+                    tenant=request.tenant,
+                    is_active=True,
+                    service_type=customer.service_type,
+                )
+
+                payment = Payment.objects.create(
+                    tenant=request.tenant,
+                    customer=customer,
+                    package=package,
+                    amount=package.price,
+                    payment_method=form.cleaned_data["payment_method"],
+                    payment_reference=form.cleaned_data["payment_reference"].strip(),
+                    status="completed",
+                    completed_at=timezone.now(),
+                    router_sync_status="pending",
+                )
+
+                activate_customer(customer, package)
+
+        except Package.DoesNotExist:
+            form.add_error(
+                "package",
+                "That package is no longer available for this subscriber.",
+            )
+
+        except Exception:
+            # The atomic transaction rolls back both payment and activation.
+            messages.error(
+                request,
+                "Activation could not be completed. No payment was recorded.",
+            )
+
+        else:
+            # Router provisioning happens after the database transaction.
+            try:
+                synced = bool(sync_customer_to_router(customer))
+            except Exception:
+                synced = False
+
+            payment.router_sync_status = (
+                "succeeded" if synced else "failed"
+            )
+            payment.save(update_fields=["router_sync_status"])
+
+            if synced:
+                messages.success(
+                    request,
+                    f"{customer.username} was activated successfully. "
+                    "Router synchronization succeeded.",
+                )
+            else:
+                messages.warning(
+                    request,
+                    f"{customer.username} was activated and payment recorded, "
+                    "but router synchronization failed. The retry process "
+                    "can attempt synchronization again.",
+                )
+
+            return redirect(
+                "site:customer_detail",
+                customer_id=customer.pk,
+            )
+
+    return render(
+        request,
+        "tenant_app/customers/activate.html",
         {
             "tenant": request.tenant,
             "customer": customer,
