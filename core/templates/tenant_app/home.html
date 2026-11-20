@@ -20,6 +20,9 @@
         <a href="{% url 'site:customer_list' %}" class="btn btn-primary">
           <i class="bi bi-people me-1"></i> Manage customers
         </a>
+        <a href="{% url 'site:package_list' %}" class="btn btn-outline-primary">
+          <i class="bi bi-box-seam me-1"></i> Manage packages
+        </a>
         <form method="post" action="{% url 'site:logout' %}">
         {% csrf_token %}
         <button class="btn btn-outline-secondary" type="submit">

@@ -1,0 +1,180 @@
+{% extends "base/base_site.html" %}
+
+{% block title %}Packages | {{ tenant.name }}{% endblock %}
+
+{% block content %}
+<section class="py-4 py-lg-5">
+  <div class="container">
+
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+      <div>
+        <div class="text-muted small">ISP MANAGEMENT</div>
+        <h1 class="h3 fw-bold mb-1">Packages</h1>
+        <p class="text-muted mb-0">Manage your Hotspot and PPPoE internet plans.</p>
+      </div>
+      <div class="d-flex gap-2">
+        <a href="{% url 'site:app_home' %}" class="btn btn-outline-secondary">
+          <i class="bi bi-arrow-left me-1"></i> Dashboard
+        </a>
+        <a href="{% url 'site:package_create' %}" class="btn btn-primary">
+          <i class="bi bi-plus-circle me-1"></i> Add package
+        </a>
+      </div>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+          <div class="col-lg-5">
+            <label for="package-search" class="form-label">Search packages</label>
+            <input
+              id="package-search"
+              type="search"
+              name="q"
+              value="{{ search }}"
+              class="form-control"
+              placeholder="Name, code, speed or router profile"
+            >
+          </div>
+
+          <div class="col-sm-6 col-lg-3">
+            <label for="service-filter" class="form-label">Service type</label>
+            <select id="service-filter" name="service_type" class="form-select">
+              <option value="">All services</option>
+              <option value="hotspot" {% if selected_service == "hotspot" %}selected{% endif %}>Hotspot</option>
+              <option value="pppoe" {% if selected_service == "pppoe" %}selected{% endif %}>PPPoE</option>
+            </select>
+          </div>
+
+          <div class="col-sm-6 col-lg-2">
+            <label for="status-filter" class="form-label">Status</label>
+            <select id="status-filter" name="status" class="form-select">
+              <option value="">All statuses</option>
+              <option value="active" {% if selected_status == "active" %}selected{% endif %}>Active</option>
+              <option value="inactive" {% if selected_status == "inactive" %}selected{% endif %}>Inactive</option>
+            </select>
+          </div>
+
+          <div class="col-lg-2 d-flex gap-2">
+            <button class="btn btn-dark flex-grow-1" type="submit">Filter</button>
+            <a href="{% url 'site:package_list' %}" class="btn btn-outline-secondary">Reset</a>
+          </div>
+        </form>
+      </div>
+    </div>
+
+    <div class="d-flex justify-content-between align-items-center mb-3">
+      <span class="text-muted small">
+        {{ total_packages }} package{{ total_packages|pluralize }} found
+      </span>
+      <span class="text-muted small">Showing up to 25 per page</span>
+    </div>
+
+    <div class="card border-0 shadow-sm">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light">
+            <tr>
+              <th class="ps-3">Package</th>
+              <th>Service</th>
+              <th>Speed</th>
+              <th>Duration</th>
+              <th>Price</th>
+              <th>Status</th>
+              <th class="text-end pe-3">Actions</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for package in packages %}
+              <tr>
+                <td class="ps-3">
+                  <div class="fw-semibold">{{ package.name }}</div>
+                  {% if package.code %}
+                    <div class="small text-muted">Code: {{ package.code }}</div>
+                  {% endif %}
+                  <div class="small text-muted">Profile: {{ package.mikrotik_profile }}</div>
+                </td>
+                <td>
+                  {% if package.service_type == "pppoe" %}
+                    <span class="badge text-bg-info">PPPoE</span>
+                  {% else %}
+                    <span class="badge text-bg-primary">Hotspot</span>
+                  {% endif %}
+                </td>
+                <td>{{ package.speed|default:"—" }}</td>
+                <td>{{ package.duration }}</td>
+                <td class="fw-semibold">KES {{ package.price|floatformat:2 }}</td>
+                <td>
+                  {% if package.is_active %}
+                    <span class="badge text-bg-success">Active</span>
+                  {% else %}
+                    <span class="badge text-bg-secondary">Inactive</span>
+                  {% endif %}
+                </td>
+                <td class="text-end pe-3">
+                  <div class="d-inline-flex gap-1">
+                    <a href="{% url 'site:package_edit' package.pk %}"
+                       class="btn btn-sm btn-outline-primary">
+                      <i class="bi bi-pencil"></i> Edit
+                    </a>
+                    <form method="post"
+                          action="{% url 'site:package_toggle_status' package.pk %}">
+                      {% csrf_token %}
+                      {% if package.is_active %}
+                        <button type="submit" class="btn btn-sm btn-outline-danger"
+                                onclick="return confirm('Deactivate this package? Existing subscriber records will remain unchanged.');">
+                          Deactivate
+                        </button>
+                      {% else %}
+                        <button type="submit" class="btn btn-sm btn-outline-success">
+                          Activate
+                        </button>
+                      {% endif %}
+                    </form>
+                  </div>
+                </td>
+              </tr>
+            {% empty %}
+              <tr>
+                <td colspan="7" class="text-center py-5">
+                  <i class="bi bi-box-seam fs-1 text-muted"></i>
+                  <p class="fw-semibold mt-3 mb-1">No packages found</p>
+                  <p class="text-muted small mb-3">
+                    Change your filters or create your first internet package.
+                  </p>
+                  <a href="{% url 'site:package_create' %}" class="btn btn-primary btn-sm">
+                    Add package
+                  </a>
+                </td>
+              </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+      <nav class="mt-4" aria-label="Package pages">
+        <ul class="pagination justify-content-center">
+          {% if page_obj.has_previous %}
+            <li class="page-item">
+              <a class="page-link" href="?q={{ search|urlencode }}&service_type={{ selected_service }}&status={{ selected_status }}&page={{ page_obj.previous_page_number }}">Previous</a>
+            </li>
+          {% endif %}
+
+          <li class="page-item disabled">
+            <span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span>
+          </li>
+
+          {% if page_obj.has_next %}
+            <li class="page-item">
+              <a class="page-link" href="?q={{ search|urlencode }}&service_type={{ selected_service }}&status={{ selected_status }}&page={{ page_obj.next_page_number }}">Next</a>
+            </li>
+          {% endif %}
+        </ul>
+      </nav>
+    {% endif %}
+
+  </div>
+</section>
+{% endblock %}
