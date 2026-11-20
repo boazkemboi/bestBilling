@@ -115,3 +115,53 @@ class SubscriptionForm(forms.Form):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         style(self)
+
+
+class AdministratorCreateForm(forms.Form):
+    username = forms.CharField(max_length=150, label="Administrator username")
+    email = forms.EmailField(required=False)
+    password = forms.CharField(
+        label="Initial password",
+        widget=forms.PasswordInput(render_value=False),
+        strip=False,
+    )
+    password_confirm = forms.CharField(
+        label="Confirm initial password",
+        widget=forms.PasswordInput(render_value=False),
+        strip=False,
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        style(self)
+
+    def clean_username(self):
+        username = self.cleaned_data["username"].strip()
+        User = get_user_model()
+
+        if User.objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError(
+                "This username already exists. Choose another username."
+            )
+
+        return username
+
+    def clean(self):
+        data = super().clean()
+        password = data.get("password")
+        confirmation = data.get("password_confirm")
+        username = data.get("username")
+        email = data.get("email", "")
+
+        if password and confirmation and password != confirmation:
+            self.add_error("password_confirm", "The passwords do not match.")
+
+        if password and username:
+            User = get_user_model()
+            candidate = User(username=username, email=email)
+            try:
+                validate_password(password, user=candidate)
+            except ValidationError as exc:
+                self.add_error("password", exc)
+
+        return data

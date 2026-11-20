@@ -57,6 +57,24 @@ class PlatformTests(TestCase):
         self.assertEqual(t.subscriptions.get().status, "trialing")
         self.assertTrue(LogEntry.objects.filter(object_id=str(t.pk)).exists())
 
+    def test_onboarding_generates_verified_wildcard_subdomain(self):
+        self.client.force_login(self.root)
+        response = self.client.post("/platform/tenants/new/", {
+            "name": "Delta ISP",
+            "slug": "delta",
+            "owner_username": "delta_owner",
+            "owner_email": "delta@example.com",
+            "owner_password": "Xk9!vq2-long-pass",
+        }, HTTP_HOST=PLATFORM)
+
+        self.assertEqual(response.status_code, 302)
+        tenant = Tenant.objects.get(slug="delta")
+        domain = tenant.domains.get()
+
+        self.assertEqual(domain.domain, "delta.bestallies.top")
+        self.assertTrue(domain.is_primary)
+        self.assertTrue(domain.is_verified)
+
     def test_duplicate_or_reserved_slug_rejected(self):
         self.client.force_login(self.root)
         for slug in ("alpha", "admin"):
@@ -103,3 +121,55 @@ class PlatformTests(TestCase):
         svc.change_tenant_status(self.alpha.pk, "close", self.root)
         with self.assertRaises(svc.TransitionError):
             svc.start_subscription(self.alpha, self.plan, "active", 0, self.root)
+
+    def test_platform_superuser_can_create_isp_administrator(self):
+        self.client.force_login(self.root)
+        url = f"/platform/tenants/{self.alpha.pk}/administrators/new/"
+
+        response = self.client.get(url, HTTP_HOST=PLATFORM)
+        self.assertEqual(response.status_code, 200)
+
+        response = self.client.post(url, {
+            "username": "newispadmin",
+            "email": "admin@alpha.example.com",
+            "password": "N7!vR2#pL9@qX4$w",
+            "password_confirm": "N7!vR2#pL9@qX4$w",
+        }, HTTP_HOST=PLATFORM)
+
+        self.assertEqual(response.status_code, 302)
+        user = get_user_model().objects.get(username="newispadmin")
+        membership = TenantMembership.objects.get(tenant=self.alpha, user=user)
+
+        self.assertEqual(membership.role, TenantMembership.Role.ADMIN)
+        self.assertTrue(membership.is_active)
+        self.assertTrue(user.check_password("N7!vR2#pL9@qX4$w"))
+        self.assertFalse(user.is_superuser)
+        self.assertFalse(user.is_staff)
+        self.assertEqual(user.tenant_memberships.count(), 1)
+        self.assertTrue(LogEntry.objects.filter(
+            object_id=str(self.alpha.pk),
+            change_message__contains="ISP administrator created: newispadmin",
+        ).exists())
+
+    def test_tenant_owner_cannot_create_isp_administrator(self):
+        self.client.force_login(self.alice)
+        url = f"/platform/tenants/{self.alpha.pk}/administrators/new/"
+        response = self.client.get(url, HTTP_HOST=PLATFORM)
+        self.assertEqual(response.status_code, 403)
+
+    def test_duplicate_username_is_rejected_for_isp_administrator(self):
+        self.client.force_login(self.root)
+        url = f"/platform/tenants/{self.alpha.pk}/administrators/new/"
+        response = self.client.post(url, {
+            "username": "alice",
+            "email": "duplicate@example.com",
+            "password": "N7!vR2#pL9@qX4$w",
+            "password_confirm": "N7!vR2#pL9@qX4$w",
+        }, HTTP_HOST=PLATFORM)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertTrue(response.context["form"].errors)
+        self.assertEqual(
+            get_user_model().objects.filter(username__iexact="alice").count(), 1
+        )
+        self.assertEqual(TenantMembership.objects.filter(tenant=self.alpha).count(), 1)

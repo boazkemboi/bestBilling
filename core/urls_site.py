@@ -1,6 +1,6 @@
 from django.urls import path
 
-from . import views_account, views_public
+from . import views_account, views_customers, views_public
 
 app_name = "site"
 
@@ -10,7 +10,21 @@ urlpatterns = [
     path("services/", views_public.services, name="services"),
     path("about/", views_public.about, name="about"),
     path("contact/", views_public.contact, name="contact"),
+
     path("login/", views_account.login_view, name="login"),
     path("logout/", views_account.logout_view, name="logout"),
     path("app/", views_account.app_home, name="app_home"),
+
+    path("app/customers/", views_customers.customer_list, name="customer_list"),
+    path("app/customers/new/", views_customers.customer_create, name="customer_create"),
+    path(
+        "app/customers/<int:customer_id>/",
+        views_customers.customer_detail,
+        name="customer_detail",
+    ),
+    path(
+        "app/customers/<int:customer_id>/edit/",
+        views_customers.customer_edit,
+        name="customer_edit",
+    ),
 ]

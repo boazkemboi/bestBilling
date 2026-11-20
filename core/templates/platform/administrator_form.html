@@ -1,0 +1,55 @@
+{% extends "base/base_platform.html" %}
+{% block ptitle %}Add ISP administrator{% endblock %}
+
+{% block content %}
+<section class="ba-section">
+  <div class="container" style="max-width:720px">
+    <h1 class="h3 mb-2">Add ISP administrator</h1>
+    <p class="text-muted mb-3">
+      Create an administrator account for
+      <strong>{{ tenant.name }}</strong>.
+      This account will have access to this ISP only.
+    </p>
+
+    <div class="ba-card">
+      <div class="ba-card-body">
+        <form method="post" novalidate>
+          {% csrf_token %}
+
+          {% if form.non_field_errors %}
+            <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+          {% endif %}
+
+          {% for field in form %}
+            <div class="mb-3">
+              <label class="form-label" for="{{ field.id_for_label }}">
+                {{ field.label }}
+              </label>
+              {{ field }}
+
+              {% for error in field.errors %}
+                <div class="text-danger small">{{ error }}</div>
+              {% endfor %}
+            </div>
+          {% endfor %}
+
+          <div class="alert alert-info small">
+            The new administrator should change this initial password
+            after receiving their login details through a secure channel.
+          </div>
+
+          <div class="d-flex gap-2">
+            <button class="btn btn-ba" type="submit" data-once>
+              Create administrator
+            </button>
+            <a class="btn btn-ba-outline"
+               href="{% url 'platform:tenant_detail' tenant.pk %}">
+              Cancel
+            </a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

@@ -105,9 +105,17 @@ def create_tenant_with_owner(data, actor):
             contact_phone=data.get("contact_phone", ""),
             status="active" if data.get("activate_now") else "pending",
         )
-        if data.get("domain"):
-            TenantDomain(tenant=tenant, domain=data["domain"], is_primary=True,
-                         is_verified=bool(data.get("domain_verified"))).save()
+        # Wildcard DNS, Nginx and SSL already support BestAllies subdomains.
+        # Automatically provision a verified subdomain when no custom domain is supplied.
+        custom_domain = bool(data.get("domain"))
+        domain = data.get("domain") or f"{tenant.slug}.bestallies.top"
+
+        TenantDomain(
+            tenant=tenant,
+            domain=domain,
+            is_primary=True,
+            is_verified=bool(data.get("domain_verified")) if custom_domain else True,
+        ).save()
         user = User.objects.filter(username=data["owner_username"]).first()
         if user is None:
             user = User.objects.create_user(
@@ -119,3 +127,41 @@ def create_tenant_with_owner(data, actor):
             start_subscription(tenant, data["plan"], "trialing", data.get("trial_days") or 14, actor)
         audit(actor, tenant, ADDITION, "Tenant onboarded")
     return tenant
+
+
+def create_tenant_admin(tenant_id, data, actor):
+    """
+    Create a new Django account and attach it as an administrator
+    to exactly one ISP tenant.
+    """
+    User = get_user_model()
+
+    with transaction.atomic():
+        tenant = Tenant.objects.select_for_update().get(pk=tenant_id)
+
+        username = data["username"].strip()
+
+        if User.objects.filter(username__iexact=username).exists():
+            raise ValueError("That username is already in use.")
+
+        user = User.objects.create_user(
+            username=username,
+            email=data.get("email", ""),
+            password=data["password"],
+        )
+
+        membership = TenantMembership.objects.create(
+            tenant=tenant,
+            user=user,
+            role=TenantMembership.Role.ADMIN,
+            is_active=True,
+        )
+
+        audit(
+            actor,
+            tenant,
+            ADDITION,
+            f"ISP administrator created: {username}",
+        )
+
+    return membership

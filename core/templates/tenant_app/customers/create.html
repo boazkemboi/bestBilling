@@ -1,0 +1,90 @@
+{% extends "base/base_site.html" %}
+
+{% block title %}Add Customer | {{ tenant.name }}{% endblock %}
+
+{% block content %}
+<section class="py-4 py-lg-5">
+  <div class="container">
+
+    <div class="mb-4">
+      <a href="{% url 'site:customer_list' %}" class="text-decoration-none small">
+        <i class="bi bi-arrow-left me-1"></i> Back to customers
+      </a>
+      <h1 class="h3 fw-bold mt-2 mb-1">Register subscriber</h1>
+      <p class="text-muted mb-0">
+        Add a hotspot or PPPoE customer to {{ tenant.name }}.
+      </p>
+    </div>
+
+    <form method="post" class="card border-0 shadow-sm">
+      {% csrf_token %}
+      <div class="card-body p-4">
+
+        {% if form.non_field_errors %}
+          <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+        {% endif %}
+
+        <h2 class="h5 fw-bold mb-3">Customer information</h2>
+        <div class="row g-3">
+          {% for field in form %}
+            {% if field.name == "service_type" %}
+              <div class="col-md-6">
+                <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                {{ field }}
+                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+              </div>
+            {% elif field.name == "package" %}
+              <div class="col-md-6">
+                <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                {{ field }}
+                {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+              </div>
+            {% elif field.name == "pppoe_username" or field.name == "pppoe_password" %}
+            {% else %}
+              <div class="col-md-6">
+                <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                {{ field }}
+                {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+                {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+              </div>
+            {% endif %}
+          {% endfor %}
+        </div>
+
+        <div class="mt-4 p-3 rounded bg-light">
+          <h2 class="h6 fw-bold">PPPoE credentials</h2>
+          <p class="small text-muted">
+            Required when registering a PPPoE subscriber. Leave these blank for hotspot customers.
+          </p>
+          <div class="row g-3">
+            {% for field in form %}
+              {% if field.name == "pppoe_username" or field.name == "pppoe_password" %}
+                <div class="col-md-6">
+                  <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
+                  {{ field }}
+                  {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+                </div>
+              {% endif %}
+            {% endfor %}
+          </div>
+        </div>
+
+        <div class="alert alert-info mt-4 mb-0">
+          <i class="bi bi-info-circle me-1"></i>
+          Registration creates an inactive account. It does not activate internet service or contact a router.
+        </div>
+
+      </div>
+
+      <div class="card-footer bg-white p-3 d-flex justify-content-end gap-2">
+        <a href="{% url 'site:customer_list' %}" class="btn btn-outline-secondary">Cancel</a>
+        <button type="submit" class="btn btn-primary">
+          <i class="bi bi-person-plus me-1"></i> Register customer
+        </button>
+      </div>
+    </form>
+
+  </div>
+</section>
+{% endblock %}

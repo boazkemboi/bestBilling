@@ -18,7 +18,7 @@ from tenants.models import (
 )
 
 from . import platform_services as svc
-from .forms_platform import DomainForm, PlanForm, SubscriptionForm, TenantCreateForm
+from .forms_platform import AdministratorCreateForm, DomainForm, PlanForm, SubscriptionForm, TenantCreateForm
 from .models import Customer, Package, Payment
 from .permissions import platform_required
 
@@ -194,3 +194,32 @@ def plan_edit(request, pk=None):
         messages.success(request, "Plan saved.")
         return redirect("platform:plan_list")
     return _form_page(request, form, "Edit plan" if plan else "New plan", "Save plan", "platform:plan_list")
+
+
+
+@platform_view
+def administrator_create(request, pk):
+    tenant = get_object_or_404(Tenant, pk=pk)
+    form = AdministratorCreateForm(request.POST or None)
+
+    if request.method == "POST" and form.is_valid():
+        try:
+            membership = svc.create_tenant_admin(
+                tenant.pk,
+                form.cleaned_data,
+                request.user,
+            )
+        except ValueError as exc:
+            form.add_error("username", str(exc))
+        else:
+            messages.success(
+                request,
+                f"Administrator account '{membership.user.username}' "
+                f"created for {tenant.name}.",
+            )
+            return redirect("platform:tenant_detail", pk=tenant.pk)
+
+    return render(request, "platform/administrator_form.html", {
+        "tenant": tenant,
+        "form": form,
+    })

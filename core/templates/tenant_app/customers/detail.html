@@ -1,0 +1,112 @@
+{% extends "base/base_site.html" %}
+
+{% block title %}{{ customer.username }} | {{ tenant.name }}{% endblock %}
+
+{% block content %}
+<section class="py-4 py-lg-5">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+      <div>
+        <a href="{% url 'site:customer_list' %}" class="text-decoration-none small">
+          <i class="bi bi-arrow-left me-1"></i> Back to customers
+        </a>
+        <h1 class="h3 fw-bold mt-2 mb-1">
+          {{ customer.name|default:customer.username }}
+        </h1>
+        <p class="text-muted mb-0">Subscriber account details</p>
+      </div>
+      {% if request.membership.role == "owner" or request.membership.role == "admin" %}
+        <a href="{% url 'site:customer_edit' customer.pk %}" class="btn btn-primary">
+          <i class="bi bi-pencil me-1"></i> Edit customer
+        </a>
+      {% endif %}
+    </div>
+
+    <div class="row g-4">
+      <div class="col-lg-8">
+        <div class="card border-0 shadow-sm">
+          <div class="card-body p-4">
+            <h2 class="h5 fw-bold mb-3">Subscriber information</h2>
+            <div class="row g-3">
+              <div class="col-md-6">
+                <div class="small text-muted">Full name</div>
+                <div class="fw-semibold">{{ customer.name|default:"—" }}</div>
+              </div>
+              <div class="col-md-6">
+                <div class="small text-muted">Phone</div>
+                <div class="fw-semibold">{{ customer.phone|default:"—" }}</div>
+              </div>
+              <div class="col-md-6">
+                <div class="small text-muted">Hotspot username</div>
+                <div class="fw-semibold">{{ customer.username }}</div>
+              </div>
+              <div class="col-md-6">
+                <div class="small text-muted">Account number</div>
+                <div class="fw-semibold">{{ customer.account_number|default:"—" }}</div>
+              </div>
+              <div class="col-md-6">
+                <div class="small text-muted">Service type</div>
+                <div class="fw-semibold">{{ customer.get_service_type_display }}</div>
+              </div>
+              <div class="col-md-6">
+                <div class="small text-muted">Package</div>
+                <div class="fw-semibold">{{ customer.package.name|default:"Not assigned" }}</div>
+              </div>
+              <div class="col-md-6">
+                <div class="small text-muted">MAC address</div>
+                <div class="fw-semibold">{{ customer.mac_address|default:"—" }}</div>
+              </div>
+              <div class="col-md-6">
+                <div class="small text-muted">IP address</div>
+                <div class="fw-semibold">{{ customer.ip_address|default:"—" }}</div>
+              </div>
+              <div class="col-md-6">
+                <div class="small text-muted">PPPoE username</div>
+                <div class="fw-semibold">{{ customer.pppoe_username|default:"—" }}</div>
+              </div>
+              <div class="col-md-6">
+                <div class="small text-muted">Router ID</div>
+                <div class="fw-semibold">{{ customer.router_id }}</div>
+              </div>
+              <div class="col-md-6">
+                <div class="small text-muted">Registered</div>
+                <div class="fw-semibold">{{ customer.created_at|date:"d M Y, H:i" }}</div>
+              </div>
+              <div class="col-md-6">
+                <div class="small text-muted">Last updated</div>
+                <div class="fw-semibold">{{ customer.updated_at|date:"d M Y, H:i" }}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="col-lg-4">
+        <div class="card border-0 shadow-sm">
+          <div class="card-body p-4">
+            <h2 class="h5 fw-bold mb-3">Account status</h2>
+            {% if customer.is_active %}
+              <span class="badge text-bg-success">Active</span>
+            {% else %}
+              <span class="badge text-bg-secondary">Inactive</span>
+            {% endif %}
+
+            <hr>
+            <div class="small text-muted">Subscription expiry</div>
+            <div class="fw-semibold">
+              {% if customer.expiry_date %}
+                {{ customer.expiry_date|date:"d M Y, H:i" }}
+              {% else %}
+                Not set
+              {% endif %}
+            </div>
+            {% if customer.expiry_date and customer.is_expired %}
+              <div class="text-danger small mt-2">Subscription has expired.</div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+{% endblock %}

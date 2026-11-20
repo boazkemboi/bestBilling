@@ -49,7 +49,12 @@
         {% empty %}<div class="ba-empty"><i class="bi bi-globe"></i>No domains.</div>{% endfor %}
       </div></div></div>
     <div class="col-lg-6"><div class="ba-card h-100">
-      <div class="ba-card-header">Team</div>
+      <div class="ba-card-header d-flex justify-content-between align-items-center">
+        <span>Team</span>
+        <a class="small" href="{% url 'platform:administrator_create' tenant.pk %}">
+          Add administrator
+        </a>
+      </div>
       <div class="table-responsive"><table class="table ba-table"><thead><tr><th>User</th><th>Role</th><th>Active</th></tr></thead><tbody>
         {% for m in memberships %}<tr><td>{{ m.user.get_username }}</td><td>{{ m.get_role_display }}</td><td>{{ m.is_active|yesno:"Yes,No" }}</td></tr>
         {% empty %}<tr><td colspan="3" class="ba-empty">No members.</td></tr>{% endfor %}

@@ -1,5 +1,7 @@
 from django.contrib.auth import login, logout
 from django.contrib.auth.forms import AuthenticationForm
+from django.db.models import Sum
+from django.utils import timezone
 from django.shortcuts import redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.cache import never_cache
@@ -7,7 +9,7 @@ from django.views.decorators.http import require_POST
 
 from tenants.models import TenantMembership
 
-from .models import Customer
+from .models import Customer, Package, Payment
 from .permissions import tenant_member_required
 from .tenancy import current_tenant, scoped
 
@@ -53,10 +55,33 @@ def logout_view(request):
 
 @tenant_member_required()
 def app_home(request):
+    today = timezone.localdate()
+    month_start = today.replace(day=1)
+
     customers = scoped(request, Customer.objects.all())
+    packages = scoped(request, Package.objects.all())
+
+    payments = scoped(
+        request,
+        Payment.objects.select_related("customer", "package")
+    ).filter(customer__tenant=request.tenant)
+
+    completed_payments = payments.filter(status="completed")
+
+    month_revenue = completed_payments.filter(
+        completed_at__date__gte=month_start,
+        completed_at__date__lte=today,
+    ).aggregate(total=Sum("amount"))["total"] or 0
+
     return render(request, "tenant_app/home.html", {
         "tenant": request.tenant,
         "membership": request.membership,
         "customer_count": customers.count(),
         "active_count": customers.filter(is_active=True).count(),
+        "inactive_count": customers.filter(is_active=False).count(),
+        "hotspot_count": customers.filter(service_type="hotspot").count(),
+        "pppoe_count": customers.filter(service_type="pppoe").count(),
+        "package_count": packages.filter(is_active=True).count(),
+        "month_revenue": month_revenue,
+        "recent_payments": payments.order_by("-created_at")[:5],
     })
