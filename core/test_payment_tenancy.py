@@ -556,3 +556,138 @@ class PaymentTenancyTests(TestCase):
         self.assertEqual(response.status_code, 200)
         activate.assert_not_called()
 
+
+    # ---------------------------------------------------------
+    # Public subscription portal account lookup
+    # ---------------------------------------------------------
+
+    def test_account_lookup_returns_name_without_sensitive_details(self):
+        response = self.client.post(
+            "/api/account-lookup/",
+            data=json.dumps({
+                "account_number": "ALPHA001",
+                "service_type": "hotspot",
+            }),
+            content_type="application/json",
+            HTTP_HOST=HOST_A,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+
+        self.assertEqual(data["status"], "success")
+        self.assertEqual(data["customer_name"], "Alpha Subscriber")
+        self.assertNotIn("phone", data)
+        self.assertNotIn("password", data)
+        self.assertNotIn("username", data)
+
+    def test_account_lookup_rejects_another_tenants_account(self):
+        response = self.client.post(
+            "/api/account-lookup/",
+            data=json.dumps({
+                "account_number": "BRAVO001",
+                "service_type": "hotspot",
+            }),
+            content_type="application/json",
+            HTTP_HOST=HOST_A,
+        )
+
+        self.assertEqual(response.status_code, 404)
+        self.assertNotIn("Bravo Subscriber", response.content.decode())
+
+    def test_account_lookup_rejects_wrong_service_type(self):
+        response = self.client.post(
+            "/api/account-lookup/",
+            data=json.dumps({
+                "account_number": "ALPHA001",
+                "service_type": "pppoe",
+            }),
+            content_type="application/json",
+            HTTP_HOST=HOST_A,
+        )
+
+        self.assertEqual(response.status_code, 404)
+
+    def test_account_lookup_supports_pppoe_accounts(self):
+        response = self.client.post(
+            "/api/account-lookup/",
+            data=json.dumps({
+                "account_number": "BRAVOPPP",
+                "service_type": "pppoe",
+            }),
+            content_type="application/json",
+            HTTP_HOST=HOST_B,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(
+            response.json()["customer_name"],
+            "Bravo PPPoE Subscriber",
+        )
+
+    # ---------------------------------------------------------
+    # Public portal checkout account validation
+    # ---------------------------------------------------------
+
+    @patch("core.views.stk_push")
+    def test_invalid_account_cannot_fall_back_to_matching_phone(self, stk):
+        response = self.grant({
+            "phone_number": "0711000001",
+            "plan_id": self.package_a.pk,
+            "account_number": "INVALID001",
+        })
+
+        self.assertEqual(response.status_code, 404)
+        stk.assert_not_called()
+
+        self.assertFalse(
+            Payment.objects.filter(
+                tenant=self.a,
+                customer=self.customer_a,
+            ).exists()
+        )
+
+    @patch("core.views.stk_push")
+    def test_checkout_rejects_account_with_wrong_service_type(self, stk):
+        response = self.grant({
+            "phone_number": "0711000001",
+            "plan_id": self.pppoe_a.pk,
+            "account_number": "ALPHA001",
+        })
+
+        self.assertEqual(response.status_code, 404)
+        stk.assert_not_called()
+
+    @patch("core.views.stk_push")
+    def test_existing_account_checkout_uses_tenant_customer_and_package(self, stk):
+        stk.return_value = {
+            "CheckoutRequestID": "PORTAL-ALPHA-001",
+        }
+
+        response = self.grant({
+            "phone_number": "0722333444",
+            "plan_id": self.package_a.pk,
+            "account_number": "ALPHA001",
+        })
+
+        self.assertEqual(response.status_code, 200)
+        data = response.json()
+
+        self.assertEqual(data["status"], "success")
+        self.assertEqual(data["account_number"], "ALPHA001")
+        self.assertEqual(data["service_type"], "hotspot")
+
+        stk.assert_called_once_with(
+            "254722333444",
+            self.package_a.price,
+            "ALPHA001",
+        )
+
+        payment = Payment.objects.get(
+            checkout_request_id="PORTAL-ALPHA-001",
+        )
+
+        self.assertEqual(payment.tenant_id, self.a.pk)
+        self.assertEqual(payment.customer_id, self.customer_a.pk)
+        self.assertEqual(payment.package_id, self.package_a.pk)
+        self.assertEqual(payment.amount, self.package_a.price)

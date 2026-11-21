@@ -61,35 +61,6 @@ def _credentials(customer):
 def home(request):
     return HttpResponse("ISP Billing System is Running 🚀")
 
-def pppoe_purchase(request):
-    tenant = _active_payment_tenant(request)
-    if tenant is None:
-        return HttpResponse("ISP site unavailable.", status=404)
-
-    customer = Customer.objects.filter(
-        tenant=tenant,
-        account_number="BWM5CJBA",
-        service_type="pppoe",
-    ).first()
-
-    if not customer:
-        return HttpResponse("PPPoE account not found.", status=404)
-
-    package = Package.objects.filter(
-        tenant=tenant,
-        id=7,
-        service_type="pppoe",
-        is_active=True,
-    ).first()
-
-    if not package:
-        return HttpResponse("PPPoE package unavailable.", status=404)
-
-    return render(request, "pppoe_purchase.html", {
-        "customer": customer,
-        "package": package,
-        "tenant": tenant,
-    })
 
 # ===== M-PESA CALLBACK =====
 
@@ -283,20 +254,33 @@ def grant(request):
                 status=400,
             )
 
-        if package.service_type == "pppoe":
-            customer_query = Customer.objects.filter(
-                tenant=tenant,
-                service_type="pppoe",
-            )
-            customer = None
+        account_number = str(account_number or "").strip().upper()
 
-            if account_number:
-                customer = customer_query.filter(
-                    account_number=account_number
-                ).first()
+        if account_number:
+            # Public portal: require an existing account in this tenant
+            # matching the selected package service type.
+            customer = Customer.objects.filter(
+                tenant=tenant,
+                service_type=package.service_type,
+                account_number=account_number,
+            ).first()
 
             if customer is None:
-                customer = customer_query.filter(phone=phone).first()
+                return JsonResponse(
+                    {
+                        "status": "error",
+                        "message": "Account not found. Check your account number and service type.",
+                    },
+                    status=404,
+                )
+
+        elif package.service_type == "pppoe":
+            # Preserve legacy PPPoE phone-based login.
+            customer = Customer.objects.filter(
+                tenant=tenant,
+                service_type="pppoe",
+                phone=phone,
+            ).first()
 
             if customer is None:
                 return JsonResponse(
@@ -306,7 +290,9 @@ def grant(request):
                     },
                     status=404,
                 )
-        else:
+
+        elif package.service_type == "hotspot":
+            # Preserve legacy Hotspot reuse/creation when no account is supplied.
             customer = Customer.objects.filter(
                 tenant=tenant,
                 phone=phone,
@@ -341,6 +327,12 @@ def grant(request):
                     tenant.slug,
                     username,
                 )
+
+        else:
+            return JsonResponse(
+                {"status": "error", "message": "Invalid service type"},
+                status=400,
+            )
 
         # Final relationship check before initiating any external payment.
         if customer.tenant_id != tenant.pk or package.tenant_id != tenant.pk:
@@ -828,3 +820,63 @@ def mikrotik_status(request):
     except Exception:
         logger.exception("MikroTik status error")
         return JsonResponse({"status": "error", "message": "Server error"}, status=500)
+
+def pppoe_purchase(request):
+    tenant = _active_payment_tenant(request)
+    if tenant is None:
+        return HttpResponse("ISP site unavailable.", status=404)
+
+    packages = Package.objects.filter(
+        tenant=tenant,
+        is_active=True,
+    ).order_by("service_type", "price", "name")
+
+    return render(request, "pppoe_purchase.html", {
+        "tenant": tenant,
+        "packages": packages,
+    })
+
+@csrf_exempt
+@require_http_methods(["POST"])
+def account_lookup(request):
+    tenant = _active_payment_tenant(request)
+
+    if tenant is None:
+        return JsonResponse(
+            {"status": "error", "message": "ISP site unavailable"},
+            status=404,
+        )
+
+    try:
+        data = json.loads(request.body.decode("utf-8"))
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        return JsonResponse(
+            {"status": "error", "message": "Invalid request"},
+            status=400,
+        )
+
+    account_number = str(data.get("account_number") or "").strip().upper()
+    service_type = str(data.get("service_type") or "").strip().lower()
+
+    if not account_number or service_type not in ("hotspot", "pppoe"):
+        return JsonResponse(
+            {"status": "error", "message": "Enter a valid account number and service type"},
+            status=400,
+        )
+
+    customer = Customer.objects.filter(
+        tenant=tenant,
+        account_number=account_number,
+        service_type=service_type,
+    ).only("name").first()
+
+    if customer is None:
+        return JsonResponse(
+            {"status": "error", "message": "Account not found. Check your details."},
+            status=404,
+        )
+
+    return JsonResponse({
+        "status": "success",
+        "customer_name": customer.name,
+    })

@@ -1,0 +1,153 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{{ tenant.name|escape }} | PPPoE Subscription</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="min-h-screen bg-slate-950 text-white flex items-center justify-center p-5">
+
+<div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-7 shadow-xl">
+    <h1 class="text-2xl font-bold text-center text-cyan-400">{{ tenant.name }}</h1>
+    <p class="text-center text-slate-400 mt-2">PPPoE Internet Subscription</p>
+
+    <div class="mt-7 rounded-xl bg-slate-800 p-5">
+        <h2 class="text-xl font-semibold">{{ package.name }}</h2>
+        <p class="text-3xl font-bold mt-3">KES {{ package.price }}</p>
+        <p class="text-slate-400 text-sm mt-1">{{ package.speed|default:"Internet access" }} · {{ package.duration }}</p>
+        <hr class="border-slate-700 my-4">
+        <p class="text-sm">Account: <strong>{{ customer.account_number }}</strong></p>
+        <p class="text-sm mt-2">Registered phone: <strong>{{ customer.phone }}</strong></p>
+    </div>
+
+    <label class="block mt-6 text-sm mb-2" for="phone">M-Pesa phone number</label>
+    <input id="phone" type="tel" value="{{ customer.phone|escape }}"
+        class="w-full rounded-lg p-3 bg-slate-800 border border-slate-600 text-white"
+        placeholder="07XXXXXXXX">
+
+    <button id="payButton" onclick="startPayment()"
+        class="w-full mt-5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold p-3 rounded-lg">
+        Pay KES {{ package.price }}
+    </button>
+
+    <div id="message" class="mt-5 text-center text-sm" role="status"></div>
+    <div id="credentials" class="hidden mt-5 bg-green-900/30 border border-green-700 rounded-lg p-4">
+        <h3 class="font-bold text-green-400">Payment confirmed</h3>
+        <p class="mt-2 text-sm">PPPoE username:</p>
+        <p id="username" class="font-bold"></p>
+        <p class="mt-2 text-sm">PPPoE password:</p>
+        <p id="password" class="font-bold"></p>
+        <p class="text-xs text-slate-400 mt-3">Use these credentials in your PPPoE connection settings.</p>
+    </div>
+</div>
+
+<script>
+const ACCOUNT_NUMBER = "{{ customer.account_number|escapejs }}";
+const PACKAGE_ID = {{ package.id }};
+const ROUTER_ID = {{ customer.router_id|default:2 }};
+
+function showMessage(message, color = "text-slate-300") {
+    const el = document.getElementById("message");
+    el.className = "mt-5 text-center text-sm " + color;
+    el.textContent = message;
+}
+
+function normalizePhone(phone) {
+    phone = phone.trim().replace(/\s+/g, "");
+    if (phone.startsWith("+")) phone = phone.substring(1);
+    if (phone.startsWith("0")) return "254" + phone.substring(1);
+    return phone;
+}
+
+async function startPayment() {
+    const button = document.getElementById("payButton");
+    const phone = normalizePhone(document.getElementById("phone").value);
+
+    if (!/^254\d{9}$/.test(phone)) {
+        showMessage("Enter a valid Kenyan phone number.", "text-red-400");
+        return;
+    }
+
+    button.disabled = true;
+    button.textContent = "Sending STK Push...";
+    showMessage("Please wait. Initiating payment...");
+
+    try {
+        const response = await fetch("/api/grant/", {
+            method: "POST",
+            headers: {"Content-Type": "application/json"},
+            body: JSON.stringify({
+                phone_number: phone,
+                plan_id: PACKAGE_ID,
+                router_id: ROUTER_ID,
+                account_number: ACCOUNT_NUMBER
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || data.status !== "success") {
+            throw new Error(data.message || "Could not initiate payment.");
+        }
+
+        const account = data.account_number;
+        const checkoutId = data.checkout_request_id;
+
+        if (!account || !checkoutId) {
+            throw new Error("Payment started but verification details were not returned. Contact support.");
+        }
+
+        showMessage("STK Push sent. Enter your M-Pesa PIN on your phone.");
+        await verifyPayment(account, checkoutId);
+
+    } catch (error) {
+        showMessage(error.message, "text-red-400");
+    } finally {
+        button.disabled = false;
+        button.textContent = "Pay KES {{ package.price }}";
+    }
+}
+
+async function verifyPayment(account, checkoutId) {
+    showMessage("Waiting for M-Pesa confirmation...");
+
+    for (let attempt = 0; attempt < 60; attempt++) {
+        await new Promise(resolve => setTimeout(resolve, 2000));
+
+        try {
+            const response = await fetch("/api/verify/", {
+                method: "POST",
+                headers: {"Content-Type": "application/json"},
+                body: JSON.stringify({
+                    account_number: account,
+                    checkout_request_id: checkoutId
+                })
+            });
+
+            const data = await response.json();
+
+            if (data.Status === "success") {
+                document.getElementById("username").textContent = data.username;
+                document.getElementById("password").textContent = data.tyhK;
+                document.getElementById("credentials").classList.remove("hidden");
+                showMessage("Payment confirmed successfully.", "text-green-400");
+                return;
+            }
+
+            if (data.Status === "danger") {
+                throw new Error(data.Message || "Payment failed.");
+            }
+
+        } catch (error) {
+            showMessage(error.message, "text-red-400");
+            return;
+        }
+    }
+
+    showMessage("Confirmation is taking longer than expected. Please contact support before paying again.", "text-yellow-400");
+}
+</script>
+</body>
+</html>

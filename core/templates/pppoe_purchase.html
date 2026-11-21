@@ -1,88 +1,411 @@
-
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>{{ tenant.name|escape }} | PPPoE Subscription</title>
+    <title>{{ tenant.name|escape }} | Internet Subscription</title>
     <script src="https://cdn.tailwindcss.com"></script>
 </head>
-<body class="min-h-screen bg-slate-950 text-white flex items-center justify-center p-5">
 
-<div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-7 shadow-xl">
-    <h1 class="text-2xl font-bold text-center text-cyan-400">{{ tenant.name }}</h1>
-    <p class="text-center text-slate-400 mt-2">PPPoE Internet Subscription</p>
+<body class="min-h-screen bg-slate-950 text-white flex items-center justify-center p-4">
 
-    <div class="mt-7 rounded-xl bg-slate-800 p-5">
-        <h2 class="text-xl font-semibold">{{ package.name }}</h2>
-        <p class="text-3xl font-bold mt-3">KES {{ package.price }}</p>
-        <p class="text-slate-400 text-sm mt-1">{{ package.speed|default:"Internet access" }} · {{ package.duration }}</p>
-        <hr class="border-slate-700 my-4">
-        <p class="text-sm">Account: <strong>{{ customer.account_number }}</strong></p>
-        <p class="text-sm mt-2">Registered phone: <strong>{{ customer.phone }}</strong></p>
+<div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-6 shadow-xl">
+
+    <div class="text-center mb-7">
+        <h1 class="text-2xl font-bold text-cyan-400">
+            {{ tenant.name|escape }}
+        </h1>
+        <p class="text-slate-400 mt-2">Internet Subscription & Renewal</p>
     </div>
 
-    <label class="block mt-6 text-sm mb-2" for="phone">M-Pesa phone number</label>
-    <input id="phone" type="tel" value="{{ customer.phone|escape }}"
-        class="w-full rounded-lg p-3 bg-slate-800 border border-slate-600 text-white"
-        placeholder="07XXXXXXXX">
+    <!-- Service type -->
+    <label for="serviceType" class="block text-sm mb-2">
+        Select internet service
+    </label>
 
-    <button id="payButton" onclick="startPayment()"
-        class="w-full mt-5 bg-cyan-500 hover:bg-cyan-400 text-slate-950 font-bold p-3 rounded-lg">
-        Pay KES {{ package.price }}
+    <select id="serviceType"
+        class="w-full rounded-lg p-3 bg-slate-800 border border-slate-600 text-white">
+        <option value="">Choose service</option>
+        <option value="hotspot">Hotspot</option>
+        <option value="pppoe">PPPoE</option>
+    </select>
+
+    <!-- Package -->
+    <label for="packageSelect" class="block text-sm mt-5 mb-2">
+        Select package
+    </label>
+
+    <select id="packageSelect"
+        disabled
+        class="w-full rounded-lg p-3 bg-slate-800 border border-slate-600 text-white disabled:opacity-50">
+        <option value="">Choose a service first</option>
+
+        {% for package in packages %}
+        <option
+            value="{{ package.id }}"
+            data-service="{{ package.service_type|escape }}"
+            data-price="{{ package.price }}"
+            data-name="{{ package.name|escape }}"
+            data-speed="{{ package.speed|default:'Internet access'|escape }}"
+            data-duration="{{ package.duration }}">
+            {{ package.name|escape }} — KES {{ package.price }}
+        </option>
+        {% endfor %}
+    </select>
+
+    <!-- Account lookup -->
+    <div class="mt-6">
+        <label for="accountNumber" class="block text-sm mb-2">
+            Account number
+        </label>
+
+        <input
+            id="accountNumber"
+            type="text"
+            autocomplete="off"
+            maxlength="20"
+            placeholder="Enter your account number"
+            class="w-full rounded-lg p-3 bg-slate-800 border border-slate-600 text-white uppercase"
+        >
+
+        <button
+            id="lookupButton"
+            type="button"
+            onclick="lookupAccount()"
+            class="w-full mt-3 bg-slate-700 hover:bg-slate-600 font-semibold p-3 rounded-lg">
+            Verify account
+        </button>
+
+        <div id="accountResult"
+            class="hidden mt-3 rounded-lg bg-slate-800 border border-slate-700 p-3 text-sm">
+        </div>
+    </div>
+
+    <!-- Package summary -->
+    <div id="packageSummary"
+        class="hidden mt-6 rounded-xl bg-slate-800 p-4">
+
+        <h2 id="summaryName" class="text-lg font-semibold"></h2>
+
+        <p id="summaryPrice" class="text-3xl font-bold text-cyan-400 mt-2"></p>
+
+        <p id="summaryDetails" class="text-slate-400 text-sm mt-1"></p>
+    </div>
+
+    <!-- Payment phone -->
+    <div class="mt-6">
+        <label for="phone" class="block text-sm mb-2">
+            M-Pesa phone number
+        </label>
+
+        <input
+            id="phone"
+            type="tel"
+            autocomplete="tel"
+            placeholder="07XXXXXXXX"
+            class="w-full rounded-lg p-3 bg-slate-800 border border-slate-600 text-white"
+        >
+
+        <p class="text-xs text-slate-400 mt-2">
+            Enter the phone number that should receive the M-Pesa payment prompt.
+            It does not have to match your registered account phone.
+        </p>
+    </div>
+
+    <!-- Payment -->
+    <button
+        id="payButton"
+        type="button"
+        onclick="startPayment()"
+        disabled
+        class="w-full mt-6 bg-cyan-500 hover:bg-cyan-400 disabled:opacity-40 disabled:cursor-not-allowed text-slate-950 font-bold p-3 rounded-lg">
+        Pay
     </button>
 
-    <div id="message" class="mt-5 text-center text-sm" role="status"></div>
-    <div id="credentials" class="hidden mt-5 bg-green-900/30 border border-green-700 rounded-lg p-4">
-        <h3 class="font-bold text-green-400">Payment confirmed</h3>
-        <p class="mt-2 text-sm">PPPoE username:</p>
-        <p id="username" class="font-bold"></p>
-        <p class="mt-2 text-sm">PPPoE password:</p>
-        <p id="password" class="font-bold"></p>
-        <p class="text-xs text-slate-400 mt-3">Use these credentials in your PPPoE connection settings.</p>
+    <div id="message"
+        class="mt-5 text-center text-sm"
+        role="status"
+        aria-live="polite">
     </div>
+
+    <!-- Confirmed credentials -->
+    <div id="credentials"
+        class="hidden mt-5 bg-green-900/30 border border-green-700 rounded-lg p-4">
+
+        <h3 class="font-bold text-green-400">
+            Payment confirmed!
+        </h3>
+
+        <p id="credentialType" class="text-sm mt-3"></p>
+
+        <p class="mt-2 text-sm text-slate-300">Username</p>
+        <p id="username" class="font-bold break-all"></p>
+
+        <p class="mt-3 text-sm text-slate-300">Password</p>
+        <p id="password" class="font-bold break-all"></p>
+
+        <p class="text-xs text-slate-400 mt-4">
+            Keep your login credentials safe. Contact your ISP if you experience
+            connection problems.
+        </p>
+    </div>
+
+    <p class="text-center text-xs text-slate-500 mt-7">
+        Powered by BestAllies Technologies
+    </p>
 </div>
 
 <script>
-const ACCOUNT_NUMBER = "{{ customer.account_number|escapejs }}";
-const PACKAGE_ID = {{ package.id }};
-const ROUTER_ID = {{ customer.router_id|default:2 }};
+const serviceType = document.getElementById("serviceType");
+const packageSelect = document.getElementById("packageSelect");
+const accountInput = document.getElementById("accountNumber");
+const phoneInput = document.getElementById("phone");
+const lookupButton = document.getElementById("lookupButton");
+const payButton = document.getElementById("payButton");
+const accountResult = document.getElementById("accountResult");
+const packageSummary = document.getElementById("packageSummary");
 
-function showMessage(message, color = "text-slate-300") {
-    const el = document.getElementById("message");
-    el.className = "mt-5 text-center text-sm " + color;
-    el.textContent = message;
-}
+let verifiedAccount = null;
+let paymentInProgress = false;
 
 function normalizePhone(phone) {
     phone = phone.trim().replace(/\s+/g, "");
-    if (phone.startsWith("+")) phone = phone.substring(1);
-    if (phone.startsWith("0")) return "254" + phone.substring(1);
+
+    if (phone.startsWith("+")) {
+        phone = phone.substring(1);
+    }
+
+    if (phone.startsWith("0")) {
+        phone = "254" + phone.substring(1);
+    }
+
     return phone;
 }
 
+function normalizeAccount(account) {
+    return account.trim().toUpperCase();
+}
+
+function showMessage(message, color = "text-slate-300") {
+    const element = document.getElementById("message");
+    element.className = "mt-5 text-center text-sm " + color;
+    element.textContent = message;
+}
+
+function resetAccountVerification() {
+    verifiedAccount = null;
+
+    accountResult.classList.add("hidden");
+    accountResult.textContent = "";
+
+    document.getElementById("credentials").classList.add("hidden");
+
+    updatePayButton();
+}
+
+function updatePayButton() {
+    payButton.disabled = (
+        paymentInProgress ||
+        !verifiedAccount ||
+        !packageSelect.value ||
+        !phoneInput.value.trim()
+    );
+
+    const selected = packageSelect.selectedOptions[0];
+
+    if (selected && selected.value) {
+        payButton.textContent = "Pay KES " + selected.dataset.price;
+    } else {
+        payButton.textContent = "Pay";
+    }
+}
+
+function updatePackages() {
+    const selectedService = serviceType.value;
+
+    packageSelect.value = "";
+    packageSelect.disabled = !selectedService;
+
+    let availablePackages = 0;
+
+    Array.from(packageSelect.options).forEach(option => {
+        if (!option.value) {
+            option.hidden = false;
+            return;
+        }
+
+        const matches = option.dataset.service === selectedService;
+
+        option.hidden = !matches;
+
+        if (matches) {
+            availablePackages++;
+        }
+    });
+
+    packageSelect.options[0].textContent = selectedService
+        ? (availablePackages ? "Choose a package" : "No packages available")
+        : "Choose a service first";
+
+    packageSummary.classList.add("hidden");
+
+    resetAccountVerification();
+    updatePayButton();
+}
+
+function updatePackageSummary() {
+    const option = packageSelect.selectedOptions[0];
+
+    if (!option || !option.value) {
+        packageSummary.classList.add("hidden");
+        updatePayButton();
+        return;
+    }
+
+    document.getElementById("summaryName").textContent =
+        option.dataset.name;
+
+    document.getElementById("summaryPrice").textContent =
+        "KES " + option.dataset.price;
+
+    document.getElementById("summaryDetails").textContent =
+        option.dataset.speed + " · " + option.dataset.duration;
+
+    packageSummary.classList.remove("hidden");
+
+    resetAccountVerification();
+    updatePayButton();
+}
+
+async function lookupAccount() {
+    const account = normalizeAccount(accountInput.value);
+    const service = serviceType.value;
+
+    resetAccountVerification();
+
+    if (!service) {
+        showMessage("Select Hotspot or PPPoE first.", "text-red-400");
+        return;
+    }
+
+    if (!account) {
+        showMessage("Enter your account number.", "text-red-400");
+        return;
+    }
+
+    lookupButton.disabled = true;
+    lookupButton.textContent = "Verifying...";
+
+    showMessage("Checking your account...");
+
+    try {
+        const response = await fetch("/api/account-lookup/", {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json"
+            },
+            body: JSON.stringify({
+                account_number: account,
+                service_type: service
+            })
+        });
+
+        const data = await response.json();
+
+        if (!response.ok || data.status !== "success") {
+            throw new Error(data.message || "Account verification failed.");
+        }
+
+        // Ensure the user has not changed the account while the request ran.
+        if (
+            normalizeAccount(accountInput.value) !== account ||
+            serviceType.value !== service
+        ) {
+            throw new Error("Account details changed. Please verify again.");
+        }
+
+        verifiedAccount = {
+            account_number: account,
+            service_type: service
+        };
+
+        accountResult.textContent =
+            "Account verified. Registered customer: " + data.customer_name;
+
+        accountResult.classList.remove("hidden");
+
+        showMessage("Account verified successfully.", "text-green-400");
+
+    } catch (error) {
+        resetAccountVerification();
+        showMessage(error.message, "text-red-400");
+
+    } finally {
+        lookupButton.disabled = false;
+        lookupButton.textContent = "Verify account";
+        updatePayButton();
+    }
+}
+
 async function startPayment() {
-    const button = document.getElementById("payButton");
-    const phone = normalizePhone(document.getElementById("phone").value);
+    if (paymentInProgress) {
+        return;
+    }
+
+    const selected = packageSelect.selectedOptions[0];
+
+    if (!verifiedAccount) {
+        showMessage("Verify your account before paying.", "text-red-400");
+        return;
+    }
+
+    if (
+        verifiedAccount.account_number !== normalizeAccount(accountInput.value) ||
+        verifiedAccount.service_type !== serviceType.value
+    ) {
+        resetAccountVerification();
+        showMessage("Please verify your account again.", "text-red-400");
+        return;
+    }
+
+    if (!selected || !selected.value) {
+        showMessage("Select a package.", "text-red-400");
+        return;
+    }
+
+    if (selected.dataset.service !== serviceType.value) {
+        showMessage("The selected package does not match your service.", "text-red-400");
+        return;
+    }
+
+    const phone = normalizePhone(phoneInput.value);
 
     if (!/^254\d{9}$/.test(phone)) {
         showMessage("Enter a valid Kenyan phone number.", "text-red-400");
         return;
     }
 
-    button.disabled = true;
-    button.textContent = "Sending STK Push...";
-    showMessage("Please wait. Initiating payment...");
+    const account = verifiedAccount.account_number;
+    const selectedService = verifiedAccount.service_type;
+    const packageId = selected.value;
+
+    paymentInProgress = true;
+    updatePayButton();
+
+    document.getElementById("credentials").classList.add("hidden");
+
+    showMessage("Initiating M-Pesa payment...");
 
     try {
         const response = await fetch("/api/grant/", {
             method: "POST",
-            headers: {"Content-Type": "application/json"},
+            headers: {
+                "Content-Type": "application/json"
+            },
             body: JSON.stringify({
                 phone_number: phone,
-                plan_id: PACKAGE_ID,
-                router_id: ROUTER_ID,
-                account_number: ACCOUNT_NUMBER
+                plan_id: packageId,
+                account_number: account
             })
         });
 
@@ -92,25 +415,34 @@ async function startPayment() {
             throw new Error(data.message || "Could not initiate payment.");
         }
 
-        const account = data.account_number;
-        const checkoutId = data.checkout_request_id;
-
-        if (!account || !checkoutId) {
-            throw new Error("Payment started but verification details were not returned. Contact support.");
+        if (
+            data.account_number !== account ||
+            data.service_type !== selectedService
+        ) {
+            throw new Error("Payment response did not match the verified account.");
         }
 
-        showMessage("STK Push sent. Enter your M-Pesa PIN on your phone.");
-        await verifyPayment(account, checkoutId);
+        if (!data.checkout_request_id) {
+            throw new Error("Payment reference missing. Contact support.");
+        }
+
+        showMessage(
+            "M-Pesa prompt sent. Enter your PIN on your phone.",
+            "text-green-400"
+        );
+
+        await verifyPayment(account, data.checkout_request_id, selectedService);
 
     } catch (error) {
         showMessage(error.message, "text-red-400");
+
     } finally {
-        button.disabled = false;
-        button.textContent = "Pay KES {{ package.price }}";
+        paymentInProgress = false;
+        updatePayButton();
     }
 }
 
-async function verifyPayment(account, checkoutId) {
+async function verifyPayment(account, checkoutId, expectedService) {
     showMessage("Waiting for M-Pesa confirmation...");
 
     for (let attempt = 0; attempt < 60; attempt++) {
@@ -119,7 +451,9 @@ async function verifyPayment(account, checkoutId) {
         try {
             const response = await fetch("/api/verify/", {
                 method: "POST",
-                headers: {"Content-Type": "application/json"},
+                headers: {
+                    "Content-Type": "application/json"
+                },
                 body: JSON.stringify({
                     account_number: account,
                     checkout_request_id: checkoutId
@@ -129,10 +463,28 @@ async function verifyPayment(account, checkoutId) {
             const data = await response.json();
 
             if (data.Status === "success") {
-                document.getElementById("username").textContent = data.username;
-                document.getElementById("password").textContent = data.tyhK;
+                if (data.service_type !== expectedService) {
+                    throw new Error("Service details do not match the selected account.");
+                }
+
+                document.getElementById("username").textContent =
+                    data.username || "";
+
+                document.getElementById("password").textContent =
+                    data.tyhK || "";
+
+                document.getElementById("credentialType").textContent =
+                    expectedService === "pppoe"
+                        ? "PPPoE connection credentials"
+                        : "Hotspot login credentials";
+
                 document.getElementById("credentials").classList.remove("hidden");
-                showMessage("Payment confirmed successfully.", "text-green-400");
+
+                showMessage(
+                    "Payment confirmed successfully.",
+                    "text-green-400"
+                );
+
                 return;
             }
 
@@ -146,8 +498,22 @@ async function verifyPayment(account, checkoutId) {
         }
     }
 
-    showMessage("Confirmation is taking longer than expected. Please contact support before paying again.", "text-yellow-400");
+    showMessage(
+        "Confirmation is taking longer than expected. Please contact support before paying again.",
+        "text-yellow-400"
+    );
 }
+
+serviceType.addEventListener("change", updatePackages);
+
+packageSelect.addEventListener("change", updatePackageSummary);
+
+accountInput.addEventListener("input", resetAccountVerification);
+
+phoneInput.addEventListener("input", updatePayButton);
+
+updatePackages();
 </script>
+
 </body>
 </html>
