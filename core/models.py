@@ -4,6 +4,61 @@ from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
+
+class PlatformMpesaSettings(models.Model):
+    ENVIRONMENT_CHOICES = [
+        ("sandbox", "Sandbox"),
+        ("production", "Production"),
+    ]
+
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    is_enabled = models.BooleanField(default=False)
+    environment = models.CharField(max_length=12, choices=ENVIRONMENT_CHOICES, default="production")
+    shortcode = models.CharField(max_length=20, blank=True)
+    consumer_key_encrypted = models.TextField(blank=True)
+    consumer_secret_encrypted = models.TextField(blank=True)
+    passkey_encrypted = models.TextField(blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class TenantReactivationRequest(models.Model):
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pending"
+        RESOLVED = "resolved", "Resolved"
+
+    tenant = models.ForeignKey(
+        "tenants.Tenant",
+        on_delete=models.CASCADE,
+        related_name="reactivation_requests",
+    )
+    requested_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        related_name="tenant_reactivation_requests",
+    )
+    status = models.CharField(max_length=12, choices=Status.choices, default=Status.PENDING)
+    created_at = models.DateTimeField(auto_now_add=True)
+    resolved_at = models.DateTimeField(null=True, blank=True)
+    resolved_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="resolved_tenant_reactivation_requests",
+    )
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant"],
+                condition=Q(status="pending"),
+                name="one_pending_reactivation_per_tenant",
+            ),
+        ]
+
+
 SERVICE_CHOICES = [
     ("hotspot", "Hotspot"),
     ("pppoe", "PPPoE"),

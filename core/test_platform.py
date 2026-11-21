@@ -86,6 +86,7 @@ class PlatformTests(TestCase):
 
     def test_suspension_blocks_dashboard_but_not_subscribers(self):
         cust = Customer.objects.create(tenant=self.alpha, username="u1", phone="254700000001", is_active=True)
+        svc.start_subscription(self.alpha, self.plan, "trialing", 14, self.root)
         self.client.force_login(self.root)
         r = self.client.post(f"/platform/tenants/{self.alpha.pk}/action/suspend/", HTTP_HOST=PLATFORM)
         self.assertEqual(r.status_code, 302)
@@ -104,6 +105,28 @@ class PlatformTests(TestCase):
         self.client.force_login(self.root)
         self.client.post(f"/platform/tenants/{pending.pk}/action/suspend/", HTTP_HOST=PLATFORM)
         pending.refresh_from_db(); self.assertEqual(pending.status, "pending")
+
+    def test_platform_can_reject_registration(self):
+        pending = Tenant.objects.create(name="Reject me", slug="reject-me", status="pending")
+        TenantDomain.objects.create(
+            tenant=pending,
+            domain="reject-me.example.com",
+            is_primary=True,
+            is_verified=True,
+        )
+        self.client.force_login(self.root)
+
+        response = self.client.post(
+            f"/platform/tenants/{pending.pk}/action/reject/",
+            HTTP_HOST=PLATFORM,
+        )
+
+        self.assertEqual(response.status_code, 302)
+        pending.refresh_from_db()
+        self.assertEqual(pending.status, Tenant.Status.REJECTED)
+        applicant_page = self.client.get("/login/", HTTP_HOST="reject-me.example.com")
+        self.assertEqual(applicant_page.status_code, 403)
+        self.assertContains(applicant_page, "Registration not approved", status_code=403)
 
     def test_actions_require_post(self):
         self.client.force_login(self.root)

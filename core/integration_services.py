@@ -2,6 +2,7 @@ import base64
 import logging
 import re
 from decimal import Decimal
+from types import SimpleNamespace
 
 import requests
 from django.conf import settings
@@ -10,7 +11,7 @@ from django.db import transaction
 from django.utils import timezone
 
 from .crypto import CryptoError, decrypt_secret
-from .models import TenantMessage, TenantMessagingSettings
+from .models import PlatformMpesaSettings, TenantMessage, TenantMessagingSettings
 
 logger = logging.getLogger(__name__)
 
@@ -38,12 +39,45 @@ def _decrypt(value, secret_label):
 def _daraja_credentials(config):
     if not config.is_enabled:
         raise IntegrationError("M-Pesa is disabled for this ISP.")
+    plain_credentials = (
+        getattr(config, "consumer_key", ""),
+        getattr(config, "consumer_secret", ""),
+        getattr(config, "passkey", ""),
+    )
+    if all(plain_credentials):
+        return plain_credentials
     consumer_key = _decrypt(config.consumer_key_encrypted, "M-Pesa consumer key")
     consumer_secret = _decrypt(config.consumer_secret_encrypted, "M-Pesa consumer secret")
     passkey = _decrypt(config.passkey_encrypted, "M-Pesa passkey")
     if not all((config.shortcode, consumer_key, consumer_secret, passkey)):
         raise IntegrationError("M-Pesa configuration is incomplete.")
     return consumer_key, consumer_secret, passkey
+
+
+def platform_mpesa_config():
+    config = PlatformMpesaSettings.objects.filter(pk=1).first()
+    if config is not None:
+        if not config.is_enabled:
+            raise IntegrationError("SaaS M-Pesa payments are disabled.")
+        return config
+
+    credentials = (
+        settings.MPESA_CONSUMER_KEY,
+        settings.MPESA_CONSUMER_SECRET,
+        settings.MPESA_PASSKEY,
+    )
+    if not all(credentials) or not settings.MPESA_SHORTCODE:
+        raise IntegrationError("SaaS M-Pesa is not configured. Contact BestAllies support.")
+    environment = "sandbox" if "sandbox" in settings.MPESA_BASE_URL.lower() else "production"
+    return SimpleNamespace(
+        is_enabled=True,
+        environment=environment,
+        shortcode=settings.MPESA_SHORTCODE,
+        consumer_key=credentials[0],
+        consumer_secret=credentials[1],
+        passkey=credentials[2],
+        tenant_id="platform",
+    )
 
 
 def daraja_access_token(config):
@@ -61,7 +95,7 @@ def daraja_access_token(config):
         payload = response.json()
         token = payload.get("access_token") if isinstance(payload, dict) else None
     except (requests.RequestException, ValueError):
-        logger.warning("Daraja access token request failed for tenant %s", config.tenant_id)
+        logger.warning("Daraja access token request failed for %s", getattr(config, "tenant_id", "platform"))
         raise IntegrationError("Safaricom could not authenticate these credentials.") from None
     if not token:
         raise IntegrationError("Safaricom did not return an access token.")
@@ -118,7 +152,7 @@ def daraja_stk_push(config, phone, amount, account_reference):
         response.raise_for_status()
         result = response.json()
     except (requests.RequestException, ValueError):
-        logger.warning("Daraja STK request failed for tenant %s", config.tenant_id)
+        logger.warning("Daraja STK request failed for %s", getattr(config, "tenant_id", "platform"))
         raise IntegrationError("Safaricom could not process the payment request.") from None
     if not isinstance(result, dict):
         raise IntegrationError("Safaricom returned an invalid payment response.")

@@ -6,7 +6,10 @@ from django.shortcuts import redirect, render
 
 from tenants.models import Tenant, TenantDomain
 
-RESERVED_SUBDOMAINS = {"www", "admin", "api", "mail", "platform", "app", "static", "root"}
+RESERVED_SUBDOMAINS = {
+    "www", "admin", "api", "mail", "platform", "app", "static", "root",
+    "login", "billing", "register", "registration",
+}
 
 
 def _normalize_host(host):
@@ -14,6 +17,15 @@ def _normalize_host(host):
     if host.startswith("["):  # IPv6 literal: never a tenant domain
         return host
     return host.split(":")[0].rstrip(".")
+
+
+def invalidate_tenant_host_cache(host):
+    domain = host.strip().lower().rstrip(".")
+    cache.delete("tenant-host:" + domain)
+    if domain.startswith("www."):
+        cache.delete("tenant-host:" + domain[4:])
+    else:
+        cache.delete("tenant-host:www." + domain)
 
 
 def resolve_tenant(host):
@@ -71,8 +83,10 @@ class TenantMiddleware:
                 else:
                     subdomain = host[:-len(base_domain)].rstrip(".") if host.endswith("." + base_domain) else ""
                     if subdomain:
-                        if subdomain in RESERVED_SUBDOMAINS or "." not in subdomain:
+                        if subdomain in RESERVED_SUBDOMAINS:
                             request.host_kind = "reserved"
+                        elif "." in subdomain:
+                            request.host_kind = "unknown"
                         else:
                             request.tenant, request.tenant_domain = resolve_tenant(host)
                             request.host_kind = "tenant" if request.tenant is not None else "unknown"

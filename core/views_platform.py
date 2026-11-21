@@ -2,7 +2,7 @@ from datetime import timedelta
 from functools import wraps
 
 from django.contrib import messages
-from django.contrib.admin.models import LogEntry
+from django.contrib.admin.models import CHANGE, LogEntry
 from django.contrib.auth.views import redirect_to_login
 from django.contrib.contenttypes.models import ContentType
 from django.core.exceptions import ValidationError
@@ -18,9 +18,18 @@ from tenants.models import (
 )
 
 from . import platform_services as svc
-from .forms_platform import AdministratorCreateForm, DomainForm, PlanForm, SubscriptionForm, TenantCreateForm
+from .forms_platform import (
+    AdministratorCreateForm,
+    DomainForm,
+    PlanForm,
+    PlatformMpesaSettingsForm,
+    SubscriptionForm,
+    TenantCreateForm,
+)
 from .models import Customer, Package, Payment
+from .models import PlatformMpesaSettings, TenantReactivationRequest
 from .permissions import platform_required
+from .middleware import invalidate_tenant_host_cache
 
 
 def platform_view(view):
@@ -58,6 +67,12 @@ def dashboard(request):
             subscriptions__status__in=TenantSubscription.CURRENT_STATUSES).count(),
         "customers_total": Customer.objects.count(),
         "saas_revenue": TenantPayment.objects.filter(status="completed").aggregate(s=Sum("amount"))["s"] or 0,
+        "reactivation_requests": TenantReactivationRequest.objects.filter(
+            status=TenantReactivationRequest.Status.PENDING,
+        ).select_related("tenant", "requested_by")[:10],
+        "reactivation_request_count": TenantReactivationRequest.objects.filter(
+            status=TenantReactivationRequest.Status.PENDING,
+        ).count(),
         "recent": Tenant.objects.annotate(customer_count=Count("customers")).order_by("-created_at")[:8],
     }
     return render(request, "platform/dashboard.html", ctx)
@@ -100,6 +115,8 @@ def tenant_detail(request, pk):
     customers = Customer.objects.filter(tenant=tenant)
     subscription = tenant.subscriptions.filter(
         status__in=TenantSubscription.CURRENT_STATUSES).select_related("plan").first()
+    if subscription is None:
+        subscription = tenant.subscriptions.select_related("plan").first()
     history = LogEntry.objects.filter(
         content_type=ContentType.objects.get_for_model(Tenant), object_id=str(tenant.pk)
     ).select_related("user")[:10]
@@ -155,6 +172,7 @@ def domain_toggle(request, pk):
     entry = get_object_or_404(TenantDomain.objects.select_related("tenant"), pk=pk)
     entry.is_verified = not entry.is_verified
     entry.save()
+    invalidate_tenant_host_cache(entry.domain)
     svc.audit(request.user, entry.tenant, 2, f"Domain {entry.domain} verified={entry.is_verified}")
     messages.success(request, f"{entry.domain} is now {'verified' if entry.is_verified else 'unverified'}.")
     return redirect("platform:tenant_detail", pk=entry.tenant_id)
@@ -194,6 +212,32 @@ def plan_edit(request, pk=None):
         messages.success(request, "Plan saved.")
         return redirect("platform:plan_list")
     return _form_page(request, form, "Edit plan" if plan else "New plan", "Save plan", "platform:plan_list")
+
+
+@platform_view
+def mpesa_settings(request):
+    config = PlatformMpesaSettings.objects.filter(pk=1).first()
+    if config is None:
+        config = PlatformMpesaSettings(pk=1)
+    form = PlatformMpesaSettingsForm(request.POST or None, instance=config)
+    if request.method == "POST" and form.is_valid():
+        config = form.save()
+        svc.audit(request.user, config, CHANGE, "SaaS M-Pesa configuration updated")
+        messages.success(request, "SaaS M-Pesa configuration saved.")
+        return redirect("platform:mpesa_settings")
+    note = (
+        "Custom SaaS M-Pesa credentials are enabled. Secret values are encrypted and never displayed."
+        if config.is_enabled
+        else "SaaS billing currently falls back to the existing environment M-Pesa credentials. "
+        "Enable this configuration to use a separate merchant account."
+    )
+    return render(request, "platform/mpesa_settings.html", {
+        "form": form,
+        "title": "SaaS M-Pesa settings",
+        "note": note,
+        "submit": "Save settings",
+        "back": "platform:dashboard",
+    })
 
 
 
@@ -241,8 +285,6 @@ def payment_record(request, pk):
         else:
             messages.success(request, "Payment recorded and subscription extended.")
             tenant.refresh_from_db()
-            if tenant.status == "suspended":
-                messages.info(request, "This ISP is still suspended. Reactivate it when ready.")
             return redirect("platform:tenant_detail", pk=tenant.pk)
     return _form_page(request, form, f"Record payment for {tenant.name}", "Record payment", "platform:tenant_list",
                       "Use for M-Pesa or bank payments received outside the system. The amount must cover the plan price.")

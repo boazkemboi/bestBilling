@@ -1,11 +1,19 @@
+import re
+
 from django import forms
 from django.contrib.auth import get_user_model
 from django.contrib.auth.password_validation import validate_password
-from django.core.exceptions import ValidationError
+from django.core.exceptions import ImproperlyConfigured, ValidationError
 
 from tenants.models import SaaSPlan, Tenant, TenantDomain
 
-RESERVED_SLUGS = {"www", "admin", "platform", "api", "app", "static", "mail", "root"}
+from .crypto import encrypt_secret
+from .models import PlatformMpesaSettings
+
+RESERVED_SLUGS = {
+    "www", "admin", "platform", "api", "app", "static", "mail", "root",
+    "login", "billing", "register", "registration",
+}
 
 
 def style(form):
@@ -76,6 +84,136 @@ class TenantCreateForm(forms.Form):
                 except ValidationError as exc:
                     self.add_error("owner_password", exc)
         return data
+
+
+class ISPRegistrationForm(forms.Form):
+    name = forms.CharField(max_length=150, label="ISP name")
+    slug = forms.SlugField(
+        max_length=80,
+        label="Subdomain",
+        help_text="This becomes your address, for example yourname.bestallies.top.",
+    )
+    contact_email = forms.EmailField(label="Business email")
+    contact_phone = forms.CharField(max_length=20, required=False)
+    owner_username = forms.CharField(max_length=150, label="Administrator username")
+    owner_email = forms.EmailField(label="Administrator email")
+    password = forms.CharField(
+        label="Password",
+        strip=False,
+        widget=forms.PasswordInput(render_value=False),
+    )
+    password_confirm = forms.CharField(
+        label="Confirm password",
+        strip=False,
+        widget=forms.PasswordInput(render_value=False),
+    )
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        style(self)
+
+    def clean_slug(self):
+        slug = self.cleaned_data["slug"].lower()
+        if slug in RESERVED_SLUGS or Tenant.objects.filter(slug=slug).exists():
+            raise forms.ValidationError("This subdomain is unavailable.")
+        if TenantDomain.objects.filter(domain=f"{slug}.bestallies.top").exists():
+            raise forms.ValidationError("This subdomain is already registered.")
+        return slug
+
+    def clean_owner_username(self):
+        username = self.cleaned_data["owner_username"].strip()
+        if get_user_model().objects.filter(username__iexact=username).exists():
+            raise forms.ValidationError("This username is already in use.")
+        return username
+
+    def clean(self):
+        data = super().clean()
+        password = data.get("password")
+        confirmation = data.get("password_confirm")
+        username = data.get("owner_username")
+        email = data.get("owner_email")
+        if password and confirmation and password != confirmation:
+            self.add_error("password_confirm", "The passwords do not match.")
+        if password and username:
+            try:
+                validate_password(password, user=get_user_model()(username=username, email=email or ""))
+            except ValidationError as exc:
+                self.add_error("password", exc)
+        return data
+
+
+class PlatformMpesaSettingsForm(forms.ModelForm):
+    consumer_key = forms.CharField(
+        required=False,
+        widget=forms.PasswordInput(render_value=False),
+        help_text="Leave blank to keep the current key. If no custom credentials are saved, the existing environment credentials are used.",
+    )
+    consumer_secret = forms.CharField(
+        required=False,
+        widget=forms.PasswordInput(render_value=False),
+        help_text="Leave blank to keep the current secret.",
+    )
+    passkey = forms.CharField(
+        required=False,
+        widget=forms.PasswordInput(render_value=False),
+        help_text="Leave blank to keep the current passkey.",
+    )
+
+    class Meta:
+        model = PlatformMpesaSettings
+        fields = ["is_enabled", "environment", "shortcode"]
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        style(self)
+
+    def clean(self):
+        data = super().clean()
+        encrypted = {}
+        for field in ("consumer_key", "consumer_secret", "passkey"):
+            value = data.get(field, "")
+            model_field = f"{field}_encrypted"
+            if value:
+                try:
+                    encrypted[model_field] = encrypt_secret(value)
+                except ImproperlyConfigured:
+                    self.add_error(
+                        field,
+                        "Credentials cannot be saved because BA_ENCRYPTION_KEYS is missing or invalid.",
+                    )
+            else:
+                encrypted[model_field] = getattr(self.instance, model_field, "")
+
+        shortcode = data.get("shortcode", "").strip()
+        if shortcode and not re.fullmatch(r"\d{5,10}", shortcode):
+            self.add_error("shortcode", "Enter a 5–10 digit Safaricom shortcode.")
+        if data.get("is_enabled"):
+            if not shortcode:
+                self.add_error("shortcode", "A shortcode is required when SaaS M-Pesa is enabled.")
+            if not all(encrypted.values()):
+                self.add_error(None, "Configure the consumer key, consumer secret, and passkey before enabling M-Pesa.")
+        self._encrypted_credentials = encrypted
+        return data
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        for field, value in getattr(self, "_encrypted_credentials", {}).items():
+            setattr(instance, field, value)
+        if commit:
+            instance.save()
+        return instance
+
+
+class SaaSRenewalForm(forms.Form):
+    plan = forms.ModelChoiceField(
+        queryset=SaaSPlan.objects.filter(is_active=True),
+        help_text="Subscription period begins or extends after M-Pesa confirms payment.",
+    )
+    phone = forms.CharField(max_length=20, label="M-Pesa phone number")
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        style(self)
 
 
 class PlanForm(forms.ModelForm):

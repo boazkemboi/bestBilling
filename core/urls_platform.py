@@ -18,4 +18,5 @@ urlpatterns = [
     path("plans/", v.plan_list, name="plan_list"),
     path("plans/new/", v.plan_edit, name="plan_new"),
     path("plans/<int:pk>/edit/", v.plan_edit, name="plan_edit"),
+    path("billing/mpesa/", v.mpesa_settings, name="mpesa_settings"),
 ]

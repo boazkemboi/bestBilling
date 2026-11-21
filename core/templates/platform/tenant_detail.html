@@ -10,6 +10,7 @@
     <div class="d-flex gap-2 flex-wrap">
       {% if tenant.status == "pending" %}
       <form method="post" action="{% url 'platform:tenant_action' tenant.pk 'activate' %}">{% csrf_token %}<button class="btn btn-ba" type="submit">Approve &amp; activate</button></form>
+      <form method="post" action="{% url 'platform:tenant_action' tenant.pk 'reject' %}" onsubmit="return confirm('Reject this ISP registration?')">{% csrf_token %}<button class="btn btn-ba-outline text-danger" type="submit">Reject registration</button></form>
       {% elif tenant.status == "active" %}
       <form method="post" action="{% url 'platform:tenant_action' tenant.pk 'suspend' %}" onsubmit="return confirm('Suspend {{ tenant.name|escapejs }}? Their dashboard is blocked; subscribers and routers are NOT disconnected.')">{% csrf_token %}<button class="btn btn-ba-outline" type="submit">Suspend</button></form>
       {% elif tenant.status == "suspended" %}

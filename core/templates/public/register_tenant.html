@@ -1,0 +1,31 @@
+{% extends "base/base_site.html" %}
+{% block title %}Register your ISP | {{ brand.name }}{% endblock %}
+{% block content %}
+<section class="ba-section">
+  <div class="container" style="max-width:760px">
+    <div class="ba-section-heading mb-4">
+      <span class="ba-badge ba-badge-muted mb-3">ISP onboarding</span>
+      <h1 class="h2">Register your ISP</h1>
+      <p class="text-muted mb-0">Create your ISP workspace. BestAllies will review your registration before you can use the platform.</p>
+    </div>
+    <div class="ba-card"><div class="ba-card-body">
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        {% for field in form %}
+        <div class="mb-3">
+          <label class="form-label" for="{{ field.id_for_label }}">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+        {% endfor %}
+        <div class="d-flex flex-wrap gap-2">
+          <button class="btn btn-ba" type="submit" data-once>Submit registration</button>
+          <a class="btn btn-ba-outline" href="{% url 'site:home' %}">Cancel</a>
+        </div>
+      </form>
+    </div></div>
+  </div>
+</section>
+{% endblock %}

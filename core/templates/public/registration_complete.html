@@ -1,0 +1,15 @@
+{% extends "base/base_site.html" %}
+{% block title %}Registration received | {{ brand.name }}{% endblock %}
+{% block content %}
+<section class="ba-section">
+  <div class="container" style="max-width:640px">
+    <div class="ba-card"><div class="ba-card-body ba-empty">
+      <i class="bi bi-hourglass-split"></i>
+      <h1 class="h4">Registration received</h1>
+      <p>Your ISP registration is waiting for BestAllies admin approval. After approval, choose a subscription plan and complete payment to use your workspace.</p>
+      {% if subdomain %}<p>Your ISP address will be <strong>{{ subdomain }}</strong>.</p>{% endif %}
+      <a class="btn btn-ba" href="{% url 'site:home' %}">Return to BestAllies</a>
+    </div></div>
+  </div>
+</section>
+{% endblock %}

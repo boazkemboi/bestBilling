@@ -11,6 +11,7 @@
     <div class="collapse navbar-collapse" id="baNav">
       <ul class="navbar-nav me-auto mb-2 mb-lg-0">
         <li class="nav-item"><a class="nav-link {% if current == 'home' %}active{% endif %}" href="{% url 'site:home' %}">Home</a></li>
+        <li class="nav-item"><a class="nav-link" href="{% url 'site:register_isp' %}">Register your ISP</a></li>
         <li class="nav-item"><a class="nav-link {% if current == 'packages' %}active{% endif %}" href="{% url 'site:packages' %}">Packages</a></li>
         <li class="nav-item"><a class="nav-link {% if current == 'services' %}active{% endif %}" href="{% url 'site:services' %}">Services</a></li>
         <li class="nav-item"><a class="nav-link {% if current == 'about' %}active{% endif %}" href="{% url 'site:about' %}">About</a></li>

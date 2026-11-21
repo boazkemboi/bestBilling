@@ -4,7 +4,10 @@
 <section class="ba-section"><div class="container">
   <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
     <h1 class="h3 mb-0">Platform overview</h1>
-    <a class="btn btn-ba" href="{% url 'platform:tenant_create' %}"><i class="bi bi-plus-lg me-1"></i>Onboard ISP</a>
+    <div class="d-flex gap-2">
+      <a class="btn btn-ba-outline" href="{% url 'platform:tenant_list' %}?status=pending">Review registrations</a>
+      <a class="btn btn-ba" href="{% url 'platform:tenant_create' %}"><i class="bi bi-plus-lg me-1"></i>Onboard ISP</a>
+    </div>
   </div>
   <div class="row g-3 mb-4">
     <div class="col-6 col-lg-3"><div class="ba-card ba-stat"><div class="ba-stat-label">Total ISPs</div><div class="ba-stat-value">{{ total }}</div></div></div>
@@ -15,6 +18,25 @@
     <div class="col-6 col-lg-3"><div class="ba-card ba-stat"><div class="ba-stat-label">Overdue subscriptions</div><div class="ba-stat-value">{{ overdue }}</div></div></div>
     <div class="col-6 col-lg-3"><div class="ba-card ba-stat"><div class="ba-stat-label">Active ISPs without plan</div><div class="ba-stat-value">{{ no_subscription }}</div></div></div>
     <div class="col-6 col-lg-3"><div class="ba-card ba-stat"><div class="ba-stat-label">Subscribers (all ISPs)</div><div class="ba-stat-value">{{ customers_total }}</div></div></div>
+  </div>
+  <div class="ba-card mb-4">
+    <div class="ba-card-header">
+      Reactivation requests
+      <span class="ba-badge ba-badge-warning">{{ reactivation_request_count }} pending</span>
+    </div>
+    <div class="table-responsive"><table class="table ba-table">
+      <thead><tr><th>ISP</th><th>Requested by</th><th>Requested</th><th></th></tr></thead>
+      <tbody>
+      {% for item in reactivation_requests %}
+        <tr>
+          <td><a href="{% url 'platform:tenant_detail' item.tenant_id %}">{{ item.tenant.name }}</a></td>
+          <td>{{ item.requested_by.get_username|default:"Former user" }}</td>
+          <td>{{ item.created_at|date:"d M Y H:i" }}</td>
+          <td><a class="btn btn-sm btn-ba-outline" href="{% url 'platform:tenant_detail' item.tenant_id %}">Review</a></td>
+        </tr>
+      {% empty %}<tr><td colspan="4" class="ba-empty">No pending reactivation requests.</td></tr>{% endfor %}
+      </tbody>
+    </table></div>
   </div>
   <div class="ba-card">
     <div class="ba-card-header">Recently added ISPs <a href="{% url 'platform:tenant_list' %}" class="small">View all</a></div>

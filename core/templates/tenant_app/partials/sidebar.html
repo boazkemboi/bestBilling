@@ -84,6 +84,9 @@
   <div class="isp-nav-label">Settings</div>
   <nav class="isp-nav" aria-label="Settings">
     {% if request.membership.role == "owner" or request.membership.role == "admin" %}
+    <a class="isp-nav-link" href="{% url 'site:billing_renewal' %}"><i class="bi bi-credit-card"></i>Subscription &amp; billing</a>
+    {% endif %}
+    {% if request.membership.role == "owner" or request.membership.role == "admin" %}
     <a class="isp-nav-link" href="{% url 'site:tenant_settings' %}"><i class="bi bi-gear"></i>General settings</a>
     {% endif %}
     {% if request.membership.role == "owner" or request.membership.role == "admin" %}

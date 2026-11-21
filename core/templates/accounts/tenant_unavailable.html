@@ -3,9 +3,42 @@
 {% block content %}
 <section class="ba-section"><div class="container" style="max-width:640px">
   <div class="ba-card"><div class="ba-card-body ba-empty">
-    <i class="bi bi-pause-circle"></i>
-    <h1 class="h5">This account is currently unavailable</h1>
-    <p class="mb-0">The management dashboard for {{ tenant.name }} is not active. Subscribers' internet service is not affected. Please contact BestAllies support.</p>
+    {% if reason == "pending" %}
+      <i class="bi bi-hourglass-split"></i>
+      <h1 class="h5">Waiting for approval</h1>
+      <p>{{ tenant.name }} is registered and waiting for BestAllies admin approval. After approval, choose a subscription plan to unlock the dashboard.</p>
+    {% elif reason == "rejected" %}
+      <i class="bi bi-x-circle"></i>
+      <h1 class="h5">Registration not approved</h1>
+      <p>BestAllies could not approve this ISP registration. Contact BestAllies support if you believe this is a mistake.</p>
+    {% elif reason == "subscription" %}
+      <i class="bi bi-credit-card"></i>
+      <h1 class="h5">Subscription required</h1>
+      <p>{{ tenant.name }} needs an active BestBilling subscription before the dashboard can be used.</p>
+    {% else %}
+      <i class="bi bi-pause-circle"></i>
+      <h1 class="h5">ISP account suspended</h1>
+      {% if subscription and subscription.status == "expired" %}
+        <p>Your BestBilling subscription expired on {{ subscription.current_period_end|date:"d M Y" }}. Renew it to restore dashboard access.</p>
+      {% else %}
+        <p>The management dashboard for {{ tenant.name }} is currently suspended. Your ISP's subscriber services are not changed by this dashboard suspension.</p>
+      {% endif %}
+    {% endif %}
+    {% if can_pay %}
+      <a class="btn btn-ba mt-2" href="{% url 'site:billing_renewal' %}">Renew / activate subscription</a>
+    {% endif %}
+    {% if can_request %}
+      {% if request.user.is_authenticated %}
+        {% if request_pending %}
+          <p class="mt-3 text-muted">Your reactivation request is waiting for BestAllies admin review.</p>
+        {% else %}
+          <form method="post" action="{% url 'site:request_reactivation' %}" class="mt-2">
+            {% csrf_token %}
+            <button class="btn btn-ba-outline" type="submit">Request admin reactivation review</button>
+          </form>
+        {% endif %}
+      {% endif %}
+    {% endif %}
   </div></div>
 </div></section>
 {% endblock %}

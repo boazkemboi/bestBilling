@@ -1,5 +1,14 @@
 # ISP operations
 
+## ISP onboarding and SaaS billing
+
+- ISPs can submit a registration from the BestAllies home page. New tenants remain pending and cannot use the ISP dashboard until a platform administrator approves them.
+- Review registrations under **Platform → ISPs → Pending**. Approve an ISP, then assign a trial/subscription, or have the approved ISP choose a plan and pay from **Subscription & billing**. Rejecting a registration marks it rejected without deleting its record.
+- After approval, an ISP owner/admin can initiate SaaS subscription payment from **Subscription & billing**. A confirmed M-Pesa callback activates or extends the subscription; when the subscription had suspended the tenant, successful payment restores dashboard access. Failed payments do not restore access.
+- Suspended tenants can submit a reactivation request for the platform dashboard queue. Record a manual payment or confirm an eligible active subscription before using the platform **Reactivate** action. A deliberate administrator suspension cannot be bypassed by tenant payment.
+- SaaS M-Pesa uses the existing `MPESA_*` environment credentials until custom credentials are saved under **Platform → SaaS M-Pesa**. Custom credentials are encrypted at rest and require a persistent `BA_ENCRYPTION_KEYS` deployment secret. Custom settings replace the environment fallback when enabled.
+- Keep `MPESA_CALLBACK_URL` pointed at the public HTTPS `/api/mpesa/callback/` endpoint. This callback handles both ISP subscriber payments and BestBilling subscription payments.
+
 ## Initial deployment
 
 1. Configure a persistent `BA_ENCRYPTION_KEYS` value before saving router, M-Pesa, SMS, or WhatsApp credentials. Generate a Fernet key once and store it in the deployment's secret manager; do not commit it or regenerate it when the application restarts. For key rotation, put the new key first and retain old keys after it until encrypted values have been re-encrypted.

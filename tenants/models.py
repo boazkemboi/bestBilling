@@ -15,6 +15,7 @@ class Tenant(models.Model):
         ACTIVE = "active", "Active"
         SUSPENDED = "suspended", "Suspended"
         CLOSED = "closed", "Closed"
+        REJECTED = "rejected", "Rejected"
 
     id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
     name = models.CharField(max_length=150)
@@ -24,6 +25,7 @@ class Tenant(models.Model):
     contact_email = models.EmailField(blank=True)
     contact_phone = models.CharField(max_length=20, blank=True)
     logo_url = models.URLField(blank=True)
+    needs_subscription = models.BooleanField(default=False)
 
     status = models.CharField(
         max_length=20,

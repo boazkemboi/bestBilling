@@ -15,6 +15,9 @@ from django.views.decorators.http import require_http_methods
 
 from .mikrotik_pppoe import ROUTER_HOST, ROUTER_PASS, ROUTER_PORT, ROUTER_USER
 from .mikrotik_status_checker import MikroTikAPI
+from tenants.models import TenantPayment
+
+from . import platform_services
 from .models import Customer, Package, Payment, TenantMpesaSettings
 from .mpesa import stk_push
 from .integration_services import IntegrationError, daraja_stk_push
@@ -89,6 +92,26 @@ def mpesa_callback(request):
             ),
             None,
         )
+
+        saas_matches = list(
+            TenantPayment.objects.select_related("subscription", "tenant")
+            .filter(provider="mpesa", checkout_request_id=checkout_id)[:2]
+        )
+        if saas_matches:
+            if len(saas_matches) != 1 or Payment.objects.filter(
+                checkout_request_id=checkout_id
+            ).exists():
+                logger.warning("Ambiguous SaaS M-Pesa callback: checkout_id=%s", checkout_id)
+                return ack
+            if result_code == 0 and not receipt:
+                logger.error("Successful SaaS callback missing receipt: checkout_id=%s", checkout_id)
+                return ack
+            platform_services.complete_saas_payment(
+                saas_matches[0].pk,
+                result_code,
+                receipt,
+            )
+            return ack
 
         payment_id = None
         customer = None

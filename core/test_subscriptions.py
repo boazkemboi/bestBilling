@@ -84,6 +84,22 @@ class RecordPaymentTests(TestCase):
         self.sub.refresh_from_db()
         self.assertGreater(self.sub.current_period_end, timezone.now() + timedelta(days=29))
 
+    def test_manual_payment_reactivates_suspended_expired_tenant(self):
+        suspended = Tenant.objects.create(name="Suspended", slug="suspended", status="suspended")
+        subscription = svc.start_subscription(suspended, self.plan, "active", 0, self.root)
+        TenantSubscription.objects.filter(pk=subscription.pk).update(
+            status=TenantSubscription.Status.EXPIRED,
+            current_period_end=timezone.now() - timedelta(days=10),
+        )
+
+        svc.record_subscription_payment(suspended, 1000, "RESUME1", self.root)
+
+        suspended.refresh_from_db()
+        subscription.refresh_from_db()
+        self.assertEqual(suspended.status, Tenant.Status.ACTIVE)
+        self.assertEqual(subscription.status, TenantSubscription.Status.ACTIVE)
+        self.assertGreater(subscription.current_period_end, timezone.now())
+
     def test_underpayment_and_duplicate_reference_refused(self):
         with self.assertRaises(svc.TransitionError):
             svc.record_subscription_payment(self.t, 500, "LOW1", self.root)

@@ -1,0 +1,26 @@
+{% extends "base/base_site.html" %}
+{% block title %}M-Pesa payment | {{ brand.name }}{% endblock %}
+{% block content %}
+<section class="ba-section">
+  <div class="container" style="max-width:640px">
+    <div class="ba-card"><div class="ba-card-body ba-empty">
+      {% if payment.status == "pending" %}
+        <i class="bi bi-phone"></i>
+        <h1 class="h4">M-Pesa prompt sent</h1>
+        <p>Complete the payment on your phone. This page will show the result after Safaricom confirms it.</p>
+        <a class="btn btn-ba" href="{{ request.path }}">Refresh payment status</a>
+      {% elif payment.status == "completed" %}
+        <i class="bi bi-check-circle"></i>
+        <h1 class="h4">Payment confirmed</h1>
+        <p>Your BestBilling subscription is active. Your ISP dashboard is ready.</p>
+        <a class="btn btn-ba" href="{% url 'site:app_home' %}">Open ISP dashboard</a>
+      {% else %}
+        <i class="bi bi-x-circle"></i>
+        <h1 class="h4">Payment was not completed</h1>
+        <p>You can retry the payment from subscription settings.</p>
+        <a class="btn btn-ba" href="{% url 'site:billing_renewal' %}">Try again</a>
+      {% endif %}
+    </div></div>
+  </div>
+</section>
+{% endblock %}

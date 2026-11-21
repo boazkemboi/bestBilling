@@ -24,6 +24,8 @@ app_name = "site"
 
 urlpatterns = [
     path("", views_public.home, name="home"),
+    path("register/isp/", views_public.register_isp, name="register_isp"),
+    path("registration/submitted/", views_public.registration_submitted, name="registration_submitted"),
     path("packages/", views_public.packages, name="packages"),
     path("services/", views_public.services, name="services"),
     path("about/", views_public.about, name="about"),
@@ -31,6 +33,9 @@ urlpatterns = [
 
     path("login/", views_account.login_view, name="login"),
     path("logout/", views_account.logout_view, name="logout"),
+    path("billing/renew/", views_account.billing_renewal, name="billing_renewal"),
+    path("billing/payment/<int:payment_id>/", views_account.billing_payment, name="billing_payment"),
+    path("billing/request-reactivation/", views_account.request_reactivation, name="request_reactivation"),
     path("app/", views_account.app_home, name="app_home"),
     path("app/reports/daily/", views_reports.daily_report, name="daily_report"),
     path("app/reports/period/", views_reports.period_report, name="period_report"),
