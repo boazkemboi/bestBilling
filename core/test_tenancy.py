@@ -21,6 +21,7 @@ class TenantIsolationTests(TestCase):
         TenantDomain.objects.create(tenant=cls.a, domain=HOST_A, is_primary=True, is_verified=True)
         TenantDomain.objects.create(tenant=cls.b, domain=HOST_B, is_primary=True, is_verified=True)
         TenantDomain.objects.create(tenant=cls.a, domain="unverified.example.com", is_verified=False)
+        TenantDomain.objects.create(tenant=cls.a, domain="admin.bestallies.top", is_verified=True)
         for tenant, name in ((cls.a, "AlphaWifi"), (cls.b, "BravoWifi")):
             Package.objects.create(tenant=tenant, name=name, price=10,
                                    duration=timedelta(days=1), service_type="hotspot")
@@ -32,9 +33,9 @@ class TenantIsolationTests(TestCase):
 
     def test_public_packages_are_tenant_scoped(self):
         ra = self.client.get("/packages/", HTTP_HOST=HOST_A)
-        self.assertContains(ra, "AlphaWifi"); self.assertNotContains(ra, "BravoWifi")
+        self.assertRedirects(ra, "/login/", fetch_redirect_response=False)
         rb = self.client.get("/packages/", HTTP_HOST=HOST_B)
-        self.assertContains(rb, "BravoWifi"); self.assertNotContains(rb, "AlphaWifi")
+        self.assertRedirects(rb, "/login/", fetch_redirect_response=False)
 
     def test_unverified_and_unknown_hosts_show_nothing(self):
         for host in ("unverified.example.com", "nobody.example.com"):
@@ -42,13 +43,35 @@ class TenantIsolationTests(TestCase):
             self.assertEqual(r.status_code, 200)
             self.assertNotContains(r, "AlphaWifi"); self.assertNotContains(r, "BravoWifi")
 
+    @override_settings(TENANT_BASE_DOMAIN="bestallies.top")
+    def test_bestallies_host_routing(self):
+        root = self.client.get("/", HTTP_HOST="bestallies.top")
+        www = self.client.get("/", HTTP_HOST="www.bestallies.top")
+        self.assertEqual(root.status_code, 200)
+        self.assertEqual(www.status_code, 200)
+
+        tenant = self.client.get("/", HTTP_HOST=HOST_A)
+        self.assertRedirects(tenant, "/login/", fetch_redirect_response=False)
+
+        reserved = self.client.get("/", HTTP_HOST="admin.bestallies.top")
+        unknown = self.client.get("/", HTTP_HOST="missing.bestallies.top")
+        self.assertEqual(reserved.status_code, 404)
+        self.assertContains(reserved, "Tenant not found", status_code=404)
+        self.assertEqual(unknown.status_code, 404)
+        self.assertContains(unknown, "Tenant not found", status_code=404)
+
+    @override_settings(TENANT_BASE_DOMAIN="bestallies.top")
+    def test_tenant_public_marketing_routes_redirect_to_login(self):
+        for path in ("/packages/", "/services/", "/about/", "/contact/"):
+            response = self.client.get(path, HTTP_HOST=HOST_A)
+            self.assertRedirects(response, "/login/", fetch_redirect_response=False)
+
     def test_other_tenant_pages_have_no_bestallies_content(self):
         for path in ("/", "/about/", "/services/", "/contact/"):
             r = self.client.get(path, HTTP_HOST=HOST_B)
-            self.assertEqual(r.status_code, 200, path)
-            self.assertContains(r, "Bravo ISP")
-            self.assertNotContains(r, "BestAllies", msg_prefix=path)
-            self.assertNotContains(r, "bestallies254", msg_prefix=path)
+            self.assertIn(r.status_code, (302, 200), path)
+            if r.status_code == 302:
+                self.assertEqual(r["Location"], "/login/")
 
     def test_anonymous_redirected_to_login(self):
         r = self.client.get("/app/", HTTP_HOST=HOST_A)

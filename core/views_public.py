@@ -1,4 +1,5 @@
 from django.shortcuts import render
+from django.http import Http404
 
 from .models import Package
 from .tenancy import scoped
@@ -13,6 +14,8 @@ def _active_packages(request):
 
 
 def home(request):
+    if getattr(request, "host_kind", "root") == "unknown":
+        raise Http404("Tenant not found")
     hotspot, pppoe = _active_packages(request)
     return render(request, "public/home.html", {
         "hotspot_packages": hotspot[:3],

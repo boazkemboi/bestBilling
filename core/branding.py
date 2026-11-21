@@ -13,6 +13,7 @@ DEFAULT_BRAND = {
     "contact_email": "bestallies254@gmail.com",
     "contact_phone": "0726 096 491",
     "address": "",
+    "logo_url": "",
 }
 
 
@@ -25,6 +26,7 @@ def branding(request):
     if tenant is not None:
         brand["name"] = tenant.name
         brand["short_name"] = tenant.name.split()[0] if tenant.name else brand["short_name"]
+        brand["logo_url"] = getattr(tenant, "logo_url", "")
         if tenant.slug != "bestallies":
             # Other ISPs never inherit BestAllies contact details or tagline.
             brand["tagline"] = f"Internet services by {tenant.name}"

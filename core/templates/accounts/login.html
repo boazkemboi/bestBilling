@@ -146,7 +146,13 @@
 <div class="isp-login-page">
   <header class="isp-login-header">
     <div class="isp-login-header-inner">
-      <span class="isp-login-mark" aria-hidden="true"><i class="bi bi-wifi"></i></span>
+      <span class="isp-login-mark" aria-hidden="true">
+        {% if brand.logo_url %}
+          <img src="{{ brand.logo_url }}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:10px;">
+        {% else %}
+          <i class="bi bi-wifi"></i>
+        {% endif %}
+      </span>
       <div>
         <div class="isp-login-brand">{{ brand.name }}</div>
         <div class="isp-login-brand-caption">Internet service management</div>

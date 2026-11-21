@@ -23,6 +23,7 @@ class Tenant(models.Model):
 
     contact_email = models.EmailField(blank=True)
     contact_phone = models.CharField(max_length=20, blank=True)
+    logo_url = models.URLField(blank=True)
 
     status = models.CharField(
         max_length=20,

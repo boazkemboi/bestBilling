@@ -25,6 +25,7 @@
   <nav class="isp-nav" aria-label="Services">
     <a class="isp-nav-link" href="{% url 'site:customer_list' %}?status=active"><i class="bi bi-person-check"></i>Active customers</a>
     <a class="isp-nav-link" href="{% url 'site:overdue_customers' %}"><i class="bi bi-hourglass-split"></i>Expiring in 5 days</a>
+    <a class="isp-nav-link" href="/api/pppoe/" target="_blank" rel="noopener"><i class="bi bi-credit-card"></i>API / PPPoE access</a>
     {% if request.membership.role == "owner" or request.membership.role == "admin" or request.membership.role == "finance" %}
     <a class="isp-nav-link" href="{% url 'site:voucher_list' %}"><i class="bi bi-ticket-perforated"></i>Vouchers</a>
     <a class="isp-nav-link" href="{% url 'site:voucher_refill' %}"><i class="bi bi-arrow-repeat"></i>Voucher refill</a>
