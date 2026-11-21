@@ -1,5 +1,6 @@
-from datetime import timedelta
+import uuid
 
+from django.conf import settings
 from django.db import models
 from django.db.models import Q
 
@@ -47,6 +48,11 @@ class Customer(models.Model):
     phone = models.CharField(max_length=20)
     username = models.CharField(max_length=50)
     password = models.CharField(max_length=128, default="1234")
+    credentials_reset_required = models.BooleanField(default=False)
+    messaging_consent = models.BooleanField(
+        default=False,
+        help_text="Subscriber has agreed to receive service messages.",
+    )
     account_number = models.CharField(max_length=20, null=True, blank=True)
     package = models.ForeignKey(Package, on_delete=models.SET_NULL, null=True, blank=True)
 
@@ -62,6 +68,7 @@ class Customer(models.Model):
 
     is_active = models.BooleanField(default=False)
     expiry_date = models.DateTimeField(null=True, blank=True)
+    custom_fields = models.JSONField(default=dict, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -172,6 +179,283 @@ class Payment(models.Model):
         return f"{self.customer.phone} - {self.amount} ({self.status})"
 
 
+class TenantVoucher(models.Model):
+    STATUS_CHOICES = [
+        ("unused", "Unused"),
+        ("redeemed", "Redeemed"),
+        ("expired", "Expired"),
+        ("revoked", "Revoked"),
+    ]
+
+    tenant = models.ForeignKey(
+        "tenants.Tenant",
+        on_delete=models.PROTECT,
+        related_name="vouchers",
+    )
+    package = models.ForeignKey(
+        Package,
+        on_delete=models.PROTECT,
+        related_name="vouchers",
+    )
+    router = models.ForeignKey(
+        "core.Router",
+        on_delete=models.PROTECT,
+        related_name="vouchers",
+    )
+    customer = models.ForeignKey(
+        Customer,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="redeemed_vouchers",
+    )
+    batch_id = models.UUIDField(default=uuid.uuid4, db_index=True)
+    batch_name = models.CharField(max_length=100, blank=True)
+    code_hash = models.CharField(max_length=64)
+    code_suffix = models.CharField(max_length=4)
+    status = models.CharField(
+        max_length=10,
+        choices=STATUS_CHOICES,
+        default="unused",
+        db_index=True,
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_isp_vouchers",
+    )
+    created_at = models.DateTimeField(auto_now_add=True)
+    expires_at = models.DateTimeField()
+    redeemed_at = models.DateTimeField(null=True, blank=True)
+    router_sync_status = models.CharField(
+        max_length=20,
+        choices=Payment.ROUTER_SYNC_CHOICES,
+        default="not_required",
+    )
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "code_hash"],
+                name="unique_voucher_hash_per_tenant",
+            ),
+        ]
+
+
+class TenantCustomerField(models.Model):
+    FIELD_TYPE_CHOICES = [
+        ("text", "Text"),
+        ("number", "Number"),
+        ("date", "Date"),
+        ("boolean", "Yes / no"),
+        ("choice", "Dropdown"),
+    ]
+
+    tenant = models.ForeignKey(
+        "tenants.Tenant",
+        on_delete=models.CASCADE,
+        related_name="customer_fields",
+    )
+    label = models.CharField(max_length=80)
+    slug = models.SlugField(max_length=40)
+    field_type = models.CharField(max_length=10, choices=FIELD_TYPE_CHOICES)
+    options = models.JSONField(default=list, blank=True)
+    is_required = models.BooleanField(default=False)
+    is_active = models.BooleanField(default=True)
+    position = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        ordering = ["position", "label"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "slug"],
+                name="unique_customer_field_slug_per_tenant",
+            ),
+        ]
+
+    def __str__(self):
+        return self.label
+
+
+class TenantMpesaSettings(models.Model):
+    ENVIRONMENT_CHOICES = [
+        ("sandbox", "Sandbox"),
+        ("production", "Production"),
+    ]
+
+    tenant = models.OneToOneField(
+        "tenants.Tenant",
+        on_delete=models.CASCADE,
+        related_name="mpesa_settings",
+    )
+    is_enabled = models.BooleanField(default=True)
+    environment = models.CharField(
+        max_length=12,
+        choices=ENVIRONMENT_CHOICES,
+        default="sandbox",
+    )
+    shortcode = models.CharField(max_length=20)
+    consumer_key_encrypted = models.TextField(blank=True)
+    consumer_secret_encrypted = models.TextField(blank=True)
+    passkey_encrypted = models.TextField(blank=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class TenantMessagingSettings(models.Model):
+    tenant = models.OneToOneField(
+        "tenants.Tenant",
+        on_delete=models.CASCADE,
+        related_name="messaging_settings",
+    )
+    sms_username = models.CharField(max_length=100, blank=True)
+    sms_api_key_encrypted = models.TextField(blank=True)
+    sms_sender_id = models.CharField(max_length=16, blank=True)
+    whatsapp_phone_number_id = models.CharField(max_length=100, blank=True)
+    whatsapp_access_token_encrypted = models.TextField(blank=True)
+    whatsapp_api_version = models.CharField(max_length=8, default="v27.0")
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class TenantNotificationSettings(models.Model):
+    tenant = models.OneToOneField(
+        "tenants.Tenant",
+        on_delete=models.CASCADE,
+        related_name="notification_settings",
+    )
+    recipient_emails = models.TextField(blank=True)
+    payment_notifications = models.BooleanField(default=True)
+    expiring_customer_notifications = models.BooleanField(default=True)
+    router_failure_notifications = models.BooleanField(default=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+
+class TenantNotificationLog(models.Model):
+    EVENT_TYPE_CHOICES = [
+        ("payment", "Payment"),
+        ("customer_expiry", "Customer expiry"),
+        ("router_failure", "Router failure"),
+    ]
+    STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("processing", "Processing"),
+        ("sent", "Sent"),
+        ("failed", "Failed"),
+        ("skipped", "Skipped"),
+    ]
+
+    tenant = models.ForeignKey(
+        "tenants.Tenant",
+        on_delete=models.PROTECT,
+        related_name="notification_logs",
+    )
+    customer = models.ForeignKey(
+        Customer,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="notification_logs",
+    )
+    event_type = models.CharField(max_length=32, choices=EVENT_TYPE_CHOICES, db_index=True)
+    dedupe_key = models.CharField(max_length=160)
+    recipient = models.TextField(blank=True)
+    subject = models.CharField(max_length=200)
+    status = models.CharField(
+        max_length=10,
+        choices=STATUS_CHOICES,
+        default="pending",
+        db_index=True,
+    )
+    error_message = models.CharField(max_length=300, blank=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["tenant", "dedupe_key"],
+                name="unique_notification_dedupe_per_tenant",
+            ),
+        ]
+
+
+class TenantMessage(models.Model):
+    CHANNEL_CHOICES = [
+        ("sms", "SMS"),
+        ("whatsapp", "WhatsApp"),
+    ]
+    STATUS_CHOICES = [
+        ("pending", "Pending"),
+        ("processing", "Processing"),
+        ("sent", "Accepted by provider"),
+        ("failed", "Failed"),
+    ]
+
+    tenant = models.ForeignKey(
+        "tenants.Tenant",
+        on_delete=models.PROTECT,
+        related_name="messages",
+    )
+    customer = models.ForeignKey(
+        Customer,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="outbound_messages",
+    )
+    created_by = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="created_isp_messages",
+    )
+    channel = models.CharField(max_length=12, choices=CHANNEL_CHOICES)
+    recipient = models.CharField(max_length=32)
+    body = models.TextField()
+    status = models.CharField(
+        max_length=10,
+        choices=STATUS_CHOICES,
+        default="pending",
+        db_index=True,
+    )
+    provider_reference = models.CharField(max_length=150, blank=True)
+    error_message = models.CharField(max_length=300, blank=True)
+    attempts = models.PositiveSmallIntegerField(default=0)
+    created_at = models.DateTimeField(auto_now_add=True)
+    sent_at = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
+class TenantAuditEvent(models.Model):
+    tenant = models.ForeignKey(
+        "tenants.Tenant",
+        on_delete=models.PROTECT,
+        related_name="audit_events",
+    )
+    actor = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="isp_audit_events",
+    )
+    action = models.CharField(max_length=80, db_index=True)
+    object_type = models.CharField(max_length=80, blank=True)
+    object_id = models.CharField(max_length=80, blank=True)
+    summary = models.CharField(max_length=300)
+    created_at = models.DateTimeField(auto_now_add=True, db_index=True)
+
+    class Meta:
+        ordering = ["-created_at"]
+
+
 
 # =========================
 # TENANT-OWNED MIKROTIK ROUTERS
@@ -233,6 +517,63 @@ class Router(models.Model):
     @property
     def has_password(self):
         return bool(self.password_encrypted)
+
+
+class HotspotPortalSettings(models.Model):
+    COLOR_CHOICES = [
+        ("green", "Green"),
+        ("brown", "Brown"),
+        ("orange", "Orange"),
+        ("red", "Red"),
+        ("blue", "Blue"),
+        ("black", "Black"),
+        ("yellow", "Yellow"),
+        ("pink", "Pink"),
+        ("purple", "Purple"),
+        ("teal", "Teal"),
+        ("cyan", "Cyan"),
+        ("lime", "Lime"),
+        ("indigo", "Indigo"),
+        ("gray", "Gray"),
+        ("white", "White"),
+    ]
+    CARD_SHAPE_CHOICES = [
+        ("square", "Square"),
+        ("rectangle", "Rectangle"),
+        ("circle", "Circle"),
+        ("oval", "Oval"),
+    ]
+    PACKAGE_DISPLAY_CHOICES = [
+        ("auto", "Automatically show active hotspot packages"),
+        ("manual", "Manually edit plans in the downloaded file"),
+    ]
+
+    router = models.OneToOneField(
+        Router,
+        on_delete=models.CASCADE,
+        related_name="hotspot_portal_settings",
+    )
+    portal_title = models.CharField(max_length=100)
+    description = models.CharField(max_length=200, blank=True)
+    color_scheme = models.CharField(
+        max_length=16,
+        choices=COLOR_CHOICES,
+        default="orange",
+    )
+    card_shape = models.CharField(
+        max_length=16,
+        choices=CARD_SHAPE_CHOICES,
+        default="oval",
+    )
+    package_display_mode = models.CharField(
+        max_length=16,
+        choices=PACKAGE_DISPLAY_CHOICES,
+        default="auto",
+    )
+    updated_at = models.DateTimeField(auto_now=True)
+
+    def __str__(self):
+        return f"{self.portal_title} ({self.router})"
 
 
 def _assign_router(tenant_id, legacy_router_id):

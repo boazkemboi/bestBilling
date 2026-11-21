@@ -1,0 +1,45 @@
+{% extends "tenant_app/base_app.html" %}
+
+{% block title %}User notifications | {{ tenant.name }}{% endblock %}
+
+{% block app_content %}
+<div class="isp-page-heading">
+  <div><h1>User notifications</h1><p>{{ page_subtitle }}</p></div>
+</div>
+
+{% if not email_backend_configured %}
+<div class="alert alert-warning" role="status">Email delivery is not configured in the deployment environment. Preferences can be saved, but email notices will not be sent until the mail backend is configured.</div>
+{% endif %}
+
+<section class="isp-card p-3 p-lg-4" style="max-width: 800px">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}
+    <div class="mb-3 {% if field.field.widget.input_type == 'checkbox' %}form-check{% endif %}">
+      {{ field }}
+      <label for="{{ field.id_for_label }}" class="{% if field.field.widget.input_type == 'checkbox' %}form-check-label{% else %}form-label fw-semibold{% endif %}">{{ field.label }}</label>
+      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+      {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+    <button class="btn btn-primary" type="submit">Save notification preferences</button>
+  </form>
+</section>
+
+<section class="isp-card mt-4">
+  <div class="p-3 p-lg-4 border-bottom"><h2 class="h5 fw-bold mb-1">Recent delivery history</h2><p class="small text-muted mb-0">Email delivery attempts for this ISP.</p></div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light"><tr><th class="ps-3">Date</th><th>Event</th><th>Subject</th><th>Status</th><th>Result</th></tr></thead>
+      <tbody>
+        {% for item in notification_logs %}
+        <tr><td class="ps-3 text-nowrap">{{ item.created_at|date:"d M Y, H:i" }}</td><td>{{ item.get_event_type_display }}</td><td>{{ item.subject }}</td><td>{{ item.get_status_display }}</td><td>{{ item.error_message|default:"—" }}</td></tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-4">No notification attempts have been recorded.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}

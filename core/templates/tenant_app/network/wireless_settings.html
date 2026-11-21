@@ -1,0 +1,73 @@
+{% extends "tenant_app/base_app.html" %}
+
+{% block title %}Wireless settings | {{ tenant.name }}{% endblock %}
+
+{% block app_content %}
+<div class="isp-page-heading">
+  <div><h1>Wireless settings</h1><p>{{ page_subtitle }}</p></div>
+</div>
+
+<section class="isp-card p-3 mb-4">
+  <form method="get" class="row g-3 align-items-end">
+    <div class="col-md-6">
+      <label class="form-label fw-semibold" for="wireless-router">Router</label>
+      <select class="form-select" id="wireless-router" name="router" onchange="this.form.submit()">
+        {% for router in routers %}
+        <option value="{{ router.pk }}" {% if selected_router.pk == router.pk %}selected{% endif %}>{{ router.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-auto"><button type="submit" class="btn btn-outline-primary">Load interfaces</button></div>
+  </form>
+</section>
+
+{% if connection_error %}
+<div class="alert alert-warning" role="status">{{ connection_error }}</div>
+{% endif %}
+
+{% if resource_path == "/interface/wifi" %}
+<div class="alert alert-info" role="note">RouterOS WiFi configuration profiles are detected. Interface enable/disable is supported here; SSID and security-profile editing requires profile-aware controls and is intentionally not exposed through direct interface writes.</div>
+{% elif resource_path == "/interface/wireless" %}
+<div class="alert alert-info" role="note">Legacy wireless interfaces are detected. SSID and interface enable/disable are supported. Wireless security keys and channel changes are not shown or changed by this page.</div>
+{% endif %}
+
+<div class="isp-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light"><tr><th class="ps-3">Interface</th><th>Network name</th><th>Mode</th><th>Status</th><th class="text-end pe-3">Actions</th></tr></thead>
+      <tbody>
+        {% for interface in interfaces %}
+        <tr>
+          <td class="ps-3"><strong>{{ interface.name }}</strong></td>
+          <td>{{ interface.ssid|default:"—" }}</td>
+          <td>{{ interface.mode|default:"—" }}</td>
+          <td>{% if interface.disabled %}<span class="badge text-bg-secondary">Disabled</span>{% else %}<span class="badge text-bg-success">Enabled</span>{% endif %}</td>
+          <td class="text-end pe-3">
+            {% if ssid_edit_supported %}
+            <form method="post" class="d-inline-flex gap-2 align-items-center mb-1">
+              {% csrf_token %}
+              <input type="hidden" name="router_id" value="{{ selected_router.pk }}">
+              <input type="hidden" name="interface_id" value="{{ interface.id }}">
+              <input type="hidden" name="action" value="set_ssid">
+              <label class="visually-hidden" for="ssid-{{ forloop.counter }}">Network name for {{ interface.name }}</label>
+              <input class="form-control form-control-sm" id="ssid-{{ forloop.counter }}" name="ssid" value="{{ interface.ssid }}" maxlength="32" required>
+              <button class="btn btn-sm btn-outline-primary" type="submit">Save SSID</button>
+            </form>
+            {% endif %}
+            <form method="post" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="router_id" value="{{ selected_router.pk }}">
+              <input type="hidden" name="interface_id" value="{{ interface.id }}">
+              <input type="hidden" name="action" value="{% if interface.disabled %}enable{% else %}disable{% endif %}">
+              <button class="btn btn-sm {% if interface.disabled %}btn-outline-success{% else %}btn-outline-danger{% endif %}" type="submit">{% if interface.disabled %}Enable{% else %}Disable{% endif %}</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-5">{% if not connection_error %}No supported wireless interfaces were found on this router.{% else %}Wireless interface data is unavailable.{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

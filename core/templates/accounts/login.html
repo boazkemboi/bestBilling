@@ -1,92 +1,186 @@
-{% extends "base/base_site.html" %}
-
+{% extends "base/base_public.html" %}
 {% block title %}Sign in | {{ brand.name }}{% endblock %}
-
-{% block content %}
-<section class="ba-section py-5">
-  <div class="container">
-    <div class="row justify-content-center align-items-center" style="min-height: 65vh;">
-      <div class="col-12 col-sm-10 col-md-7 col-lg-5">
-        <div class="card border-0 shadow-sm rounded-4">
-          <div class="card-body p-4 p-md-5">
-
-            <div class="text-center mb-4">
-              <div class="mb-3">
-                <i class="bi bi-wifi" style="font-size: 2.5rem; color: var(--ba-primary);"></i>
-              </div>
-              <h1 class="h3 fw-bold mb-2">Welcome back</h1>
-              <p class="text-muted mb-0">{{ brand.name }} management portal</p>
-            </div>
-
-            {% if form.non_field_errors %}
-              <div class="alert alert-danger" role="alert">
-                {% for error in form.non_field_errors %}
-                  <div>{{ error }}</div>
-                {% endfor %}
-              </div>
-            {% endif %}
-
-            <form method="post" class="ba-login-form">
-              {% csrf_token %}
-
-              {% if next %}
-                <input type="hidden" name="next" value="{{ next }}">
-              {% endif %}
-
-              <div class="mb-3">
-                <label for="{{ form.username.id_for_label }}" class="form-label fw-semibold">
-                  Username
-                </label>
-                {{ form.username }}
-                {% for error in form.username.errors %}
-                  <div class="text-danger small mt-1">{{ error }}</div>
-                {% endfor %}
-              </div>
-
-              <div class="mb-4">
-                <label for="{{ form.password.id_for_label }}" class="form-label fw-semibold">
-                  Password
-                </label>
-                {{ form.password }}
-                {% for error in form.password.errors %}
-                  <div class="text-danger small mt-1">{{ error }}</div>
-                {% endfor %}
-              </div>
-
-              <button type="submit" class="btn w-100 py-2 fw-semibold"
-                      style="background: var(--ba-primary); color: #17212b;">
-                Sign in <i class="bi bi-arrow-right ms-1"></i>
-              </button>
-            </form>
-
-            <p class="text-center text-muted small mt-4 mb-0">
-              Access is restricted to authorised staff of this ISP.
-            </p>
-
-          </div>
-        </div>
-      </div>
-    </div>
-  </div>
-</section>
-{% endblock %}
-
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
 {% block extra_css %}
 <style>
-  .ba-login-form input[type="text"],
-  .ba-login-form input[type="password"] {
+  .isp-login-page {
+    --login-ink: #202c3b;
+    --login-muted: #788493;
+    --login-border: #e6ebf0;
+    --login-accent: var(--ba-primary, #71c6dd);
+    min-height: 100vh;
+    color: var(--login-ink);
+    background: radial-gradient(ellipse at 85% 20%, rgba(113,198,221,.17), transparent 34rem), #f4f7fa;
+  }
+  .isp-login-header {
+    min-height: 78px;
+    display: flex;
+    align-items: center;
+    color: #fff;
+    background: linear-gradient(110deg, #202b3a, #34465b);
+    box-shadow: 0 5px 22px rgba(27,39,54,.12);
+  }
+  .isp-login-header-inner {
+    display: flex;
+    width: min(1120px, calc(100% - 2rem));
+    align-items: center;
+    gap: .8rem;
+    margin: 0 auto;
+  }
+  .isp-login-mark {
+    display: grid;
+    width: 42px;
+    height: 42px;
+    flex: 0 0 42px;
+    place-items: center;
+    border-radius: 12px;
+    color: #1d2b39;
+    background: var(--login-accent);
+    font-size: 1.25rem;
+  }
+  .isp-login-brand { color: #fff; font-size: 1rem; font-weight: 800; }
+  .isp-login-brand-caption { color: rgba(255,255,255,.68); font-size: .73rem; }
+  .isp-login-main {
+    display: grid;
+    min-height: calc(100vh - 78px);
+    place-items: center;
+    padding: 2rem 1rem;
+  }
+  .isp-login-card {
+    width: min(100%, 450px);
+    padding: clamp(1.5rem, 5vw, 2.35rem);
+    border: 1px solid var(--login-border);
+    border-radius: 18px;
+    background: #fff;
+    box-shadow: 0 18px 55px rgba(33,48,67,.1);
+  }
+  .isp-login-eyebrow {
+    display: inline-flex;
+    align-items: center;
+    gap: .45rem;
+    margin-bottom: .85rem;
+    color: #438aa0;
+    font-size: .72rem;
+    font-weight: 800;
+    letter-spacing: .1em;
+    text-transform: uppercase;
+  }
+  .isp-login-card h1 {
+    margin: 0 0 .45rem;
+    color: var(--login-ink);
+    font-size: 1.75rem;
+    font-weight: 800;
+    letter-spacing: -.04em;
+  }
+  .isp-login-intro { margin: 0 0 1.6rem; color: var(--login-muted); font-size: .87rem; }
+  .isp-login-field { margin-bottom: 1.05rem; }
+  .isp-login-field label {
+    display: block;
+    margin-bottom: .45rem;
+    color: #465466;
+    font-size: .79rem;
+    font-weight: 700;
+  }
+  .isp-login-field input {
     display: block;
     width: 100%;
+    min-height: 47px;
     padding: .7rem .85rem;
-    border: 1px solid #ced4da;
-    border-radius: .5rem;
-    background: #fff;
+    border: 1px solid var(--login-border);
+    border-radius: 9px;
+    color: var(--login-ink);
+    background: #fbfcfd;
+    font: inherit;
+    font-size: .87rem;
   }
-
-  .ba-login-form input:focus {
-    outline: none;
-    border-color: var(--ba-primary);
-    box-shadow: 0 0 0 .2rem rgba(113, 198, 221, .2);
+  .isp-login-field input:focus {
+    border-color: var(--login-accent);
+    outline: 0;
+    box-shadow: 0 0 0 .2rem rgba(113,198,221,.2);
+  }
+  .isp-login-error {
+    padding: .75rem .85rem;
+    margin-bottom: 1rem;
+    border: 1px solid #f3cbcb;
+    border-radius: 9px;
+    color: #9c3434;
+    background: #fff3f3;
+    font-size: .8rem;
+  }
+  .isp-login-error ul, .isp-field-error { padding: 0; margin: .4rem 0 0; list-style: none; }
+  .isp-field-error { color: #a53d3d; font-size: .75rem; }
+  .isp-login-submit {
+    display: flex;
+    width: 100%;
+    min-height: 48px;
+    align-items: center;
+    justify-content: center;
+    gap: .55rem;
+    margin-top: .35rem;
+    border: 0;
+    border-radius: 9px;
+    color: #1c3440;
+    background: var(--login-accent);
+    font-size: .87rem;
+    font-weight: 800;
+    transition: background .18s ease, transform .18s ease;
+  }
+  .isp-login-submit:hover { background: #8bd4e7; transform: translateY(-1px); }
+  .isp-login-submit:focus-visible { outline: 3px solid rgba(61,168,197,.4); outline-offset: 3px; }
+  .isp-login-footnote {
+    padding-top: 1.15rem;
+    margin-top: 1.3rem;
+    border-top: 1px solid #edf0f3;
+    color: #8994a1;
+    font-size: .73rem;
+    text-align: center;
+  }
+  @media (max-width: 480px) {
+    .isp-login-header { min-height: 68px; }
+    .isp-login-main { min-height: calc(100vh - 68px); padding: 1.25rem .8rem; }
   }
 </style>
+{% endblock %}
+{% block content %}
+<div class="isp-login-page">
+  <header class="isp-login-header">
+    <div class="isp-login-header-inner">
+      <span class="isp-login-mark" aria-hidden="true"><i class="bi bi-wifi"></i></span>
+      <div>
+        <div class="isp-login-brand">{{ brand.name }}</div>
+        <div class="isp-login-brand-caption">Internet service management</div>
+      </div>
+    </div>
+  </header>
+  <main class="isp-login-main">
+    <section class="isp-login-card" aria-labelledby="login-title">
+      <div class="isp-login-eyebrow"><i class="bi bi-shield-lock"></i> ISP management portal</div>
+      <h1 id="login-title">Welcome back</h1>
+      <p class="isp-login-intro">Sign in to manage your customers and services.</p>
+
+      {% if form.non_field_errors %}
+        <div class="isp-login-error" role="alert">{{ form.non_field_errors }}</div>
+      {% endif %}
+
+      <form method="post">
+        {% csrf_token %}
+        {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+        <div class="isp-login-field">
+          <label for="{{ form.username.id_for_label }}">Username</label>
+          {{ form.username }}
+          {% if form.username.errors %}<div class="isp-field-error" role="alert">{{ form.username.errors }}</div>{% endif %}
+        </div>
+        <div class="isp-login-field">
+          <label for="{{ form.password.id_for_label }}">Password</label>
+          {{ form.password }}
+          {% if form.password.errors %}<div class="isp-field-error" role="alert">{{ form.password.errors }}</div>{% endif %}
+        </div>
+        <button class="isp-login-submit" type="submit"><i class="bi bi-box-arrow-in-right"></i>Sign in</button>
+      </form>
+
+      <div class="isp-login-footnote">Authorized ISP staff only</div>
+    </section>
+  </main>
+</div>
 {% endblock %}

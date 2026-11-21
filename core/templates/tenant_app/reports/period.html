@@ -1,0 +1,82 @@
+{% extends "tenant_app/base_app.html" %}
+
+{% block title %}Period report | {{ tenant.name }}{% endblock %}
+
+{% block app_content %}
+<section class="py-4 py-lg-5">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+      <div>
+        <div class="text-muted small">ISP MANAGEMENT / REPORTS</div>
+        <h1 class="h3 fw-bold mb-1">Payment period report</h1>
+        <p class="text-muted mb-0">Completed payments and income for a selected date range.</p>
+      </div>
+      <a href="{% url 'site:app_home' %}" class="btn btn-outline-secondary">Dashboard</a>
+    </div>
+
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-body">
+        <form method="get" class="row g-3 align-items-end">
+          <div class="col-sm-6 col-lg-4">
+            <label class="form-label" for="{{ form.from_date.id_for_label }}">From</label>
+            {{ form.from_date }}
+            {% for error in form.from_date.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="col-sm-6 col-lg-4">
+            <label class="form-label" for="{{ form.to_date.id_for_label }}">To</label>
+            {{ form.to_date }}
+            {% for error in form.to_date.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+          </div>
+          <div class="col-auto"><button type="submit" class="btn btn-dark">View report</button></div>
+        </form>
+      </div>
+    </div>
+
+    {% if from_date and to_date %}
+    <div class="row g-3 mb-4">
+      <div class="col-md-6">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body">
+          <div class="text-muted small">Completed payments · {{ from_date|date:"d M Y" }} – {{ to_date|date:"d M Y" }}</div>
+          <div class="h3 fw-bold mb-0">{{ payment_count }}</div>
+        </div></div>
+      </div>
+      <div class="col-md-6">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body">
+          <div class="text-muted small">Income</div>
+          <div class="h3 fw-bold mb-0">{{ tenant.currency }} {{ revenue|floatformat:2 }}</div>
+        </div></div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card border-0 shadow-sm">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light"><tr><th class="ps-3">Customer</th><th>Package</th><th>Method / reference</th><th>Amount</th><th>Completed</th></tr></thead>
+          <tbody>
+            {% for payment in page_obj %}
+            <tr>
+              <td class="ps-3">{{ payment.customer.name|default:payment.customer.username }}<div class="small text-muted">{{ payment.customer.phone }}</div></td>
+              <td>{{ payment.package.name|default:"—" }}</td>
+              <td>{{ payment.get_payment_method_display }}<div class="small text-muted">{{ payment.payment_reference|default:payment.mpesa_code|default:"—" }}</div></td>
+              <td class="fw-semibold">{{ tenant.currency }} {{ payment.amount|floatformat:2 }}</td>
+              <td>{{ payment.completed_at|date:"d M Y, H:i"|default:"—" }}</td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-5">No completed payments found for this period.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    {% if page_obj.has_other_pages %}
+    <nav class="mt-4" aria-label="Period report pages"><ul class="pagination justify-content-center">
+      {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?from_date={{ from_date|date:'Y-m-d' }}&to_date={{ to_date|date:'Y-m-d' }}&page={{ page_obj.previous_page_number }}">Previous</a></li>{% endif %}
+      <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+      {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?from_date={{ from_date|date:'Y-m-d' }}&to_date={{ to_date|date:'Y-m-d' }}&page={{ page_obj.next_page_number }}">Next</a></li>{% endif %}
+    </ul></nav>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

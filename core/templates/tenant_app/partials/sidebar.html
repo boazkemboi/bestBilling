@@ -1,0 +1,116 @@
+<aside class="isp-sidebar" id="isp-sidebar" aria-label="ISP dashboard navigation">
+  <a class="isp-brand text-decoration-none" href="{% url 'site:app_home' %}">
+    <span class="isp-brand-mark"><i class="bi bi-wifi"></i></span>
+    <span>{{ tenant.name }}</span>
+  </a>
+  <div class="isp-nav-label">Workspace</div>
+  <nav class="isp-nav" aria-label="Workspace">
+    <a class="isp-nav-link{% if request.resolver_match.url_name == 'app_home' %} is-active{% endif %}" href="{% url 'site:app_home' %}"{% if request.resolver_match.url_name == 'app_home' %} aria-current="page"{% endif %}><i class="bi bi-grid-1x2-fill"></i>Dashboard</a>
+  </nav>
+  <div class="isp-nav-label">Clients</div>
+  <nav class="isp-nav" aria-label="Clients">
+    <a class="isp-nav-link" href="{% url 'site:customer_list' %}"><i class="bi bi-people"></i>All customers</a>
+    <a class="isp-nav-link" href="{% url 'site:customer_list' %}?service_type=hotspot"><i class="bi bi-wifi"></i>Hotspot customers</a>
+    <a class="isp-nav-link" href="{% url 'site:customer_list' %}?service_type=pppoe"><i class="bi bi-router"></i>PPPoE customers</a>
+    <a class="isp-nav-link" href="{% url 'site:customer_create' %}"><i class="bi bi-person-plus"></i>Add customer</a>
+  </nav>
+  <div class="isp-nav-label">Online clients</div>
+  <nav class="isp-nav" aria-label="Online clients">
+    {% if request.membership.role == "owner" or request.membership.role == "admin" or request.membership.role == "support" %}
+    <a class="isp-nav-link" href="{% url 'site:online_clients' 'hotspot' %}"><i class="bi bi-wifi"></i>Hotspot online</a>
+    <a class="isp-nav-link" href="{% url 'site:online_clients' 'pppoe' %}"><i class="bi bi-router"></i>PPPoE online</a>
+    {% endif %}
+  </nav>
+  <div class="isp-nav-label">Services</div>
+  <nav class="isp-nav" aria-label="Services">
+    <a class="isp-nav-link" href="{% url 'site:customer_list' %}?status=active"><i class="bi bi-person-check"></i>Active customers</a>
+    <a class="isp-nav-link" href="{% url 'site:overdue_customers' %}"><i class="bi bi-hourglass-split"></i>Expiring in 5 days</a>
+    {% if request.membership.role == "owner" or request.membership.role == "admin" or request.membership.role == "finance" %}
+    <a class="isp-nav-link" href="{% url 'site:voucher_list' %}"><i class="bi bi-ticket-perforated"></i>Vouchers</a>
+    <a class="isp-nav-link" href="{% url 'site:voucher_refill' %}"><i class="bi bi-arrow-repeat"></i>Voucher refill</a>
+    {% endif %}
+    <a class="isp-nav-link" href="{% url 'site:customer_list' %}"><i class="bi bi-arrow-repeat"></i>Recharge / activation</a>
+  </nav>
+  <div class="isp-nav-label">Packages</div>
+  <nav class="isp-nav" aria-label="Packages">
+    <a class="isp-nav-link" href="{% url 'site:package_list' %}?service_type=hotspot"><i class="bi bi-wifi"></i>Hotspot packages</a>
+    <a class="isp-nav-link" href="{% url 'site:package_list' %}?service_type=pppoe"><i class="bi bi-router"></i>PPPoE packages</a>
+    <a class="isp-nav-link" href="{% url 'site:bandwidth_profiles' %}"><i class="bi bi-speedometer2"></i>Bandwidth profiles</a>
+  </nav>
+  <div class="isp-nav-label">Reports</div>
+  <nav class="isp-nav" aria-label="Reports">
+    <a class="isp-nav-link" href="{% url 'site:payment_list' %}"><i class="bi bi-receipt"></i>Payments</a>
+    <a class="isp-nav-link" href="{% url 'site:payment_list' %}?method=mpesa"><i class="bi bi-phone"></i>M-Pesa transactions</a>
+    <a class="isp-nav-link" href="{% url 'site:daily_report' %}"><i class="bi bi-calendar-day"></i>Daily reports</a>
+    <a class="isp-nav-link" href="{% url 'site:period_report' %}"><i class="bi bi-calendar-range"></i>Period reports</a>
+    <a class="isp-nav-link" href="{% url 'site:activation_history' %}"><i class="bi bi-clock-history"></i>Activation history</a>
+    {% if request.membership.role == "owner" or request.membership.role == "admin" or request.membership.role == "support" %}
+    <a class="isp-nav-link" href="{% url 'export:customers' %}"><i class="bi bi-download"></i>Customer export</a>
+    {% endif %}
+    {% if request.membership.role == "owner" or request.membership.role == "admin" or request.membership.role == "finance" %}
+    <a class="isp-nav-link" href="{% url 'export:payments' %}"><i class="bi bi-download"></i>Payments export</a>
+    {% endif %}
+  </nav>
+  <div class="isp-nav-label">Messaging</div>
+  <nav class="isp-nav" aria-label="Messaging">
+    {% if request.membership.role == "owner" or request.membership.role == "admin" or request.membership.role == "support" %}
+    <a class="isp-nav-link" href="{% url 'site:single_message' %}"><i class="bi bi-chat-dots"></i>Single customer</a>
+    <a class="isp-nav-link" href="{% url 'site:bulk_message' %}"><i class="bi bi-chat-square-text"></i>Bulk message</a>
+    <a class="isp-nav-link" href="{% url 'site:message_logs' %}"><i class="bi bi-chat-square-text"></i>Message logs</a>
+    {% endif %}
+    {% if request.membership.role == "owner" or request.membership.role == "admin" %}
+    <a class="isp-nav-link" href="{% url 'site:messaging_setup' %}"><i class="bi bi-phone"></i>SMS / WhatsApp setup</a>
+    {% endif %}
+  </nav>
+  <div class="isp-nav-label">Network</div>
+  <nav class="isp-nav" aria-label="Network">
+    {% if request.membership.role == "owner" or request.membership.role == "admin" %}
+    <a class="isp-nav-link" href="{% url 'routers:list' %}"><i class="bi bi-router"></i>Routers</a>
+    {% endif %}
+    {% if request.membership.role == "owner" or request.membership.role == "admin" or request.membership.role == "support" %}
+    <a class="isp-nav-link" href="{% url 'sync:monitor' %}"><i class="bi bi-arrow-repeat"></i>Router sync</a>
+    {% endif %}
+    {% if request.membership.role == "owner" or request.membership.role == "admin" %}
+    <a class="isp-nav-link" href="{% url 'site:ip_pools' %}"><i class="bi bi-diagram-3"></i>IP pools</a>
+    {% endif %}
+    {% if request.membership.role == "owner" or request.membership.role == "admin" %}
+    <a class="isp-nav-link{% if request.resolver_match.url_name == 'wireless_settings' %} is-active{% endif %}" href="{% url 'site:wireless_settings' %}"><i class="bi bi-sliders"></i>Wireless settings</a>
+    {% endif %}
+    {% if request.membership.role == "owner" or request.membership.role == "admin" %}
+    <a class="isp-nav-link" href="{% url 'site:router_monitor' %}"><i class="bi bi-activity"></i>Router monitor</a>
+    {% endif %}
+  </nav>
+  <div class="isp-nav-label">Settings</div>
+  <nav class="isp-nav" aria-label="Settings">
+    {% if request.membership.role == "owner" or request.membership.role == "admin" %}
+    <a class="isp-nav-link" href="{% url 'site:tenant_settings' %}"><i class="bi bi-gear"></i>General settings</a>
+    {% endif %}
+    {% if request.membership.role == "owner" or request.membership.role == "admin" %}
+    <a class="isp-nav-link" href="{% url 'site:notification_settings' %}"><i class="bi bi-bell"></i>User notifications</a>
+    {% endif %}
+    {% if request.membership.role == "owner" or request.membership.role == "admin" %}
+    <a class="isp-nav-link" href="{% url 'team:list' %}"><i class="bi bi-person-gear"></i>Admin users</a>
+    {% endif %}
+    {% if request.membership.role == "owner" or request.membership.role == "admin" %}
+    <a class="isp-nav-link" href="{% url 'site:customer_fields' %}"><i class="bi bi-ui-checks"></i>Custom fields</a>
+    {% endif %}
+    {% if request.membership.role == "owner" or request.membership.role == "admin" %}
+    <a class="isp-nav-link" href="{% url 'site:payment_setup' %}"><i class="bi bi-credit-card"></i>Payment setup</a>
+    {% endif %}
+    {% if request.membership.role == "owner" or request.membership.role == "admin" %}
+    <a class="isp-nav-link{% if request.resolver_match.url_name == 'hotspot_settings' %} is-active{% endif %}" href="{% url 'site:hotspot_settings' %}"><i class="bi bi-wifi"></i>Hotspot settings</a>
+    {% endif %}
+  </nav>
+  <div class="isp-nav-label">System</div>
+  <nav class="isp-nav" aria-label="System">
+    {% if request.membership.role == "owner" or request.membership.role == "admin" %}
+    <a class="isp-nav-link{% if request.resolver_match.url_name == 'system_logs' %} is-active{% endif %}" href="{% url 'site:system_logs' %}"><i class="bi bi-journal-text"></i>Logs</a>
+    <a class="isp-nav-link{% if request.resolver_match.url_name == 'backup_restore' %} is-active{% endif %}" href="{% url 'site:backup_restore' %}"><i class="bi bi-archive"></i>Backup / restore</a>
+    {% endif %}
+  </nav>
+  <div class="isp-sidebar-footer">
+    <strong>{{ tenant.name }}</strong>
+    {{ request.membership.get_role_display }} account
+  </div>
+</aside>
+<button class="isp-mobile-shade" type="button" aria-label="Close navigation" data-dashboard-sidebar-close></button>

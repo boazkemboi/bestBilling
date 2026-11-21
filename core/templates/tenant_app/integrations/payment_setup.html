@@ -1,0 +1,48 @@
+{% extends "tenant_app/base_app.html" %}
+
+{% block title %}Payment setup | {{ tenant.name }}{% endblock %}
+
+{% block app_content %}
+<div class="isp-page-heading">
+  <div><h1>Payment setup</h1><p>{{ page_subtitle }}</p></div>
+</div>
+
+{% if shared_credentials_enabled %}
+<div class="alert alert-warning">Shared platform Daraja credentials are enabled by deployment configuration. Tenants without their own setup will use the shared account.</div>
+{% endif %}
+
+<section class="isp-card p-3 p-lg-4" style="max-width: 900px">
+  <div class="d-flex justify-content-between align-items-start gap-3 mb-3">
+    <div>
+      <h2 class="h5 fw-bold mb-1">Safaricom Daraja</h2>
+      <p class="small text-muted mb-0">Credentials are encrypted using BA_ENCRYPTION_KEYS and are never shown again after saving.</p>
+    </div>
+    {% if configured %}
+    <form method="post" action="{% url 'site:test_mpesa_connection' %}">
+      {% csrf_token %}<button class="btn btn-outline-primary" type="submit">Test credentials</button>
+    </form>
+    {% endif %}
+  </div>
+
+  <div class="alert alert-info small">
+    Callback URL: <code>{{ callback_url|default:"Not configured by deployment" }}</code>.
+    This shared callback resolves the tenant from the unique checkout ID; do not enter a tenant-specific public callback.
+  </div>
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+    <div class="row g-3">
+      {% for field in form %}
+      <div class="col-md-6">
+        <label for="{{ field.id_for_label }}" class="form-label fw-semibold">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+        {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+      </div>
+      {% endfor %}
+    </div>
+    <div class="mt-4"><button class="btn btn-primary" type="submit">Save M-Pesa settings</button></div>
+  </form>
+</section>
+{% endblock %}

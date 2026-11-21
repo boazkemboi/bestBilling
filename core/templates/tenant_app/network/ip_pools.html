@@ -1,0 +1,81 @@
+{% extends "tenant_app/base_app.html" %}
+
+{% block title %}IP pools | {{ tenant.name }}{% endblock %}
+
+{% block app_content %}
+<div class="isp-page-heading">
+  <div><h1>IP pools</h1><p>{{ page_subtitle }}</p></div>
+</div>
+
+<section class="isp-card p-3 mb-4">
+  <form method="get" class="row g-3 align-items-end">
+    <div class="col-md-6 col-lg-4">
+      <label class="form-label fw-semibold" for="pool-router">Router</label>
+      <select class="form-select" id="pool-router" name="router">
+        {% for router in routers %}
+        <option value="{{ router.pk }}" {% if selected_router.pk == router.pk %}selected{% endif %}>{{ router.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-auto"><button type="submit" class="btn btn-primary">Load IP pools</button></div>
+  </form>
+</section>
+
+{% if selected_router %}
+<section class="isp-card p-3 p-lg-4 mb-4">
+  <h2 class="h5 fw-bold">Create IP pool</h2>
+  <p class="small text-muted">Enter IPv4 addresses or ranges separated by commas. Pool changes apply directly to the selected router.</p>
+  <form method="post" class="row g-3 align-items-end">
+    {% csrf_token %}
+    <input type="hidden" name="router_id" value="{{ selected_router.pk }}">
+    <input type="hidden" name="action" value="create">
+    <div class="col-md-4"><label class="form-label" for="new-pool-name">Pool name</label><input id="new-pool-name" class="form-control" name="pool_name" maxlength="64" required></div>
+    <div class="col-md-6"><label class="form-label" for="new-pool-ranges">IPv4 ranges</label><input id="new-pool-ranges" class="form-control" name="ranges" maxlength="500" placeholder="10.10.0.10-10.10.0.250" required></div>
+    <div class="col-auto"><button type="submit" class="btn btn-primary">Create pool</button></div>
+  </form>
+</section>
+{% endif %}
+
+{% if connection_error %}
+  <div class="alert alert-warning" role="status">{{ connection_error }} <a href="{% url 'routers:list' %}" class="alert-link">Review routers</a></div>
+{% endif %}
+
+<div class="isp-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light"><tr><th class="ps-3">Pool name</th><th>Address ranges</th><th>Next pool</th><th>Manage</th></tr></thead>
+      <tbody>
+        {% for pool in pools %}
+        <tr>
+          <td class="ps-3 fw-semibold">{{ pool.name }}</td>
+          <td>{{ pool.ranges }}</td>
+          <td>{{ pool.next_pool }}</td>
+          <td>
+            <form method="post" class="d-flex flex-wrap gap-2 align-items-center mb-1">
+              {% csrf_token %}
+              <input type="hidden" name="router_id" value="{{ selected_router.pk }}">
+              <input type="hidden" name="pool_id" value="{{ pool.id }}">
+              <input type="hidden" name="action" value="update">
+              <label class="visually-hidden" for="pool-name-{{ forloop.counter }}">Pool name</label>
+              <input id="pool-name-{{ forloop.counter }}" class="form-control form-control-sm" name="pool_name" value="{{ pool.name }}" maxlength="64" required>
+              <label class="visually-hidden" for="pool-ranges-{{ forloop.counter }}">IPv4 ranges</label>
+              <input id="pool-ranges-{{ forloop.counter }}" class="form-control form-control-sm" name="ranges" value="{{ pool.ranges }}" maxlength="500" required>
+              <button class="btn btn-sm btn-outline-primary" type="submit">Update</button>
+            </form>
+            <form method="post" onsubmit="return confirm('Delete this pool? The operation will be blocked if the pool is in use.');">
+              {% csrf_token %}
+              <input type="hidden" name="router_id" value="{{ selected_router.pk }}">
+              <input type="hidden" name="pool_id" value="{{ pool.id }}">
+              <input type="hidden" name="action" value="delete">
+              <button class="btn btn-sm btn-outline-danger" type="submit">Delete</button>
+            </form>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="4" class="text-center text-muted py-5">{% if connection_error %}Pool data is unavailable until the router connection is restored.{% else %}No IP pools were returned by this router.{% endif %}</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

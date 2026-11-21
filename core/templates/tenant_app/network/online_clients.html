@@ -1,0 +1,58 @@
+{% extends "tenant_app/base_app.html" %}
+
+{% block title %}{{ page_heading }} | {{ tenant.name }}{% endblock %}
+
+{% block app_content %}
+<div class="isp-page-heading">
+  <div><h1>{{ page_heading }}</h1><p>{{ page_subtitle }}</p></div>
+  <span class="isp-date-label"><i class="bi bi-arrow-repeat"></i>Live router data</span>
+</div>
+
+<section class="isp-card p-3 mb-4">
+  <form method="get" class="row g-3 align-items-end">
+    <div class="col-md-6 col-lg-4">
+      <label class="form-label fw-semibold" for="online-router">Router</label>
+      <select class="form-select" id="online-router" name="router">
+        {% for router in routers %}
+        <option value="{{ router.pk }}" {% if selected_router.pk == router.pk %}selected{% endif %}>{{ router.name }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-auto"><button type="submit" class="btn btn-primary">Refresh sessions</button></div>
+  </form>
+</section>
+
+{% if connection_error %}
+  <div class="alert alert-warning" role="status">{{ connection_error }} <a href="{% url 'routers:list' %}" class="alert-link">Review routers</a></div>
+{% else %}
+  <div class="d-flex justify-content-between align-items-center mb-3">
+    <span class="text-muted small">{{ session_count }} active session{{ session_count|pluralize }} on {{ selected_router.name }}</span>
+    <span class="text-muted small">Showing up to 50 per page</span>
+  </div>
+{% endif %}
+
+<div class="isp-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light"><tr><th class="ps-3">Username</th><th>IP address</th><th>MAC / caller ID</th><th>Uptime</th></tr></thead>
+      <tbody>
+        {% for session in page_obj %}
+        <tr><td class="ps-3 fw-semibold">{{ session.username }}</td><td>{{ session.ip_address }}</td><td>{{ session.mac_address }}</td><td>{{ session.uptime }}</td></tr>
+        {% empty %}
+        <tr><td colspan="4" class="text-center text-muted py-5">
+          {% if connection_error %}Sessions are unavailable until the router connection is restored.{% else %}No active sessions found on this router.{% endif %}
+        </td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% if page_obj.has_other_pages %}
+<nav class="mt-4" aria-label="Online session pages"><ul class="pagination justify-content-center">
+  {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?router={{ selected_router.pk }}&page={{ page_obj.previous_page_number }}">Previous</a></li>{% endif %}
+  <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+  {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?router={{ selected_router.pk }}&page={{ page_obj.next_page_number }}">Next</a></li>{% endif %}
+</ul></nav>
+{% endif %}
+{% endblock %}

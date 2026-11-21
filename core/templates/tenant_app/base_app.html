@@ -1,0 +1,145 @@
+{% extends "base/base_site.html" %}
+
+{% block title %}{{ page_heading|default:"ISP Management" }} | {{ tenant.name }}{% endblock %}
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block extra_css %}
+  {{ block.super }}
+  <style>
+    .isp-app {
+      --isp-ink: #202c3b;
+      --isp-muted: #788493;
+      --isp-line: #e8edf2;
+      --isp-canvas: #f5f7fa;
+      --isp-primary: var(--ba-primary, #71c6dd);
+      --isp-sidebar: #202b3a;
+      min-height: 100vh;
+      color: var(--isp-ink);
+      background: var(--isp-canvas);
+      font-size: .9rem;
+    }
+    .isp-layout { display: flex; min-height: 100vh; }
+    .isp-sidebar {
+      position: sticky;
+      top: 0;
+      z-index: 1040;
+      display: flex;
+      width: 258px;
+      height: 100vh;
+      flex: 0 0 258px;
+      flex-direction: column;
+      padding: 1.3rem .9rem;
+      overflow-y: auto;
+      color: #d3dae4;
+      background: var(--isp-sidebar);
+    }
+    .isp-brand { display: flex; align-items: center; gap: .75rem; min-height: 50px; padding: 0 .65rem 1rem; color: #fff; font-size: 1rem; font-weight: 800; overflow-wrap: anywhere; }
+    .isp-brand-mark { display: grid; width: 38px; height: 38px; flex: 0 0 38px; place-items: center; border-radius: 11px; color: #1d2b39; background: var(--isp-primary); font-size: 1.2rem; }
+    .isp-nav-label { padding: 1rem .75rem .4rem; color: #8491a1; font-size: .67rem; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; }
+    .isp-nav { display: grid; gap: .2rem; }
+    .isp-nav-link { display: flex; min-height: 40px; align-items: center; gap: .7rem; padding: .55rem .75rem; border-radius: 9px; color: #c6cfda; font-size: .82rem; font-weight: 600; text-decoration: none; }
+    .isp-nav-link i { width: 19px; color: #9eacbd; font-size: 1rem; text-align: center; }
+    .isp-nav-link:hover { color: #fff; background: rgba(255,255,255,.07); }
+    .isp-nav-link.is-active { color: #fff; background: #344356; box-shadow: inset 3px 0 var(--isp-primary); }
+    .isp-nav-link.is-active i { color: var(--isp-primary); }
+    .isp-nav-link small { margin-left: auto; color: #8491a1; font-size: .62rem; }
+    .isp-sidebar-footer { margin-top: auto; padding: 1rem .75rem 0; border-top: 1px solid rgba(255,255,255,.1); color: #9eacbd; font-size: .75rem; }
+    .isp-sidebar-footer strong { display: block; margin-bottom: .2rem; color: #fff; }
+    .isp-main { min-width: 0; flex: 1; }
+    .isp-topbar { position: sticky; top: 0; z-index: 1020; display: flex; min-height: 74px; align-items: center; justify-content: space-between; gap: 1rem; padding: .75rem clamp(1rem, 3vw, 2rem); border-bottom: 1px solid var(--isp-line); background: rgba(255,255,255,.96); backdrop-filter: blur(12px); }
+    .isp-topbar-left, .isp-topbar-right { display: flex; align-items: center; gap: .8rem; }
+    .isp-topbar-title { margin: 0; color: var(--isp-ink); font-size: 1rem; font-weight: 750; }
+    .isp-topbar-subtitle { margin: .15rem 0 0; color: var(--isp-muted); font-size: .76rem; }
+    .isp-search { display: flex; width: min(300px, 30vw); align-items: center; gap: .55rem; padding: .55rem .75rem; border: 1px solid var(--isp-line); border-radius: 9px; color: var(--isp-muted); background: #f8fafc; font-size: .8rem; }
+    .isp-search span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .isp-user { display: flex; align-items: center; gap: .6rem; padding-left: .85rem; border-left: 1px solid var(--isp-line); }
+    .isp-user-avatar { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 50%; color: #17627b; background: #e2f5fa; font-weight: 800; }
+    .isp-user-name { color: var(--isp-ink); font-size: .78rem; font-weight: 700; }
+    .isp-user-role { color: var(--isp-muted); font-size: .68rem; }
+    .isp-menu-toggle { display: none; }
+    .isp-content { max-width: 1700px; padding: 1.6rem clamp(1rem, 3vw, 2rem) 2.5rem; margin: auto; }
+    .isp-page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.35rem; }
+    .isp-page-heading h1 { margin: 0 0 .35rem; color: var(--isp-ink); font-size: clamp(1.35rem, 2vw, 1.75rem); font-weight: 800; letter-spacing: -.035em; }
+    .isp-page-heading p { margin: 0; color: var(--isp-muted); font-size: .84rem; }
+    .isp-card { min-width: 0; border: 1px solid var(--isp-line); border-radius: 12px; background: #fff; box-shadow: 0 3px 12px rgba(37,52,70,.035); }
+    .isp-primary-btn { border-color: #3a9cbb; color: #fff; background: #3a9cbb; }
+    .isp-primary-btn:hover { border-color: #2f89a6; color: #fff; background: #2f89a6; }
+    .isp-mobile-shade { display: none; }
+    .isp-app .card { border-radius: 12px; }
+    @media (max-width: 767.98px) {
+      .isp-sidebar { position: fixed; left: 0; transform: translateX(-100%); transition: transform .2s ease; }
+      .isp-sidebar.is-open { transform: translateX(0); }
+      .isp-mobile-shade.is-open { position: fixed; inset: 0; z-index: 1030; display: block; background: rgba(14,23,34,.48); }
+      .isp-menu-toggle { display: inline-grid; width: 38px; height: 38px; place-items: center; border: 1px solid var(--isp-line); border-radius: 9px; color: #405064; background: #fff; }
+      .isp-search, .isp-user-copy { display: none; }
+      .isp-topbar { min-height: 65px; }
+      .isp-content { padding-top: 1.2rem; }
+      .isp-page-heading { align-items: flex-start; flex-direction: column; }
+    }
+  </style>
+{% endblock %}
+{% block content %}
+<div class="isp-app">
+  <div class="isp-layout">
+    {% include "tenant_app/partials/sidebar.html" %}
+    <main class="isp-main">
+      <header class="isp-topbar">
+        <div class="isp-topbar-left">
+          <button class="isp-menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="isp-sidebar" data-dashboard-sidebar-toggle>
+            <i class="bi bi-list"></i>
+          </button>
+          <div>
+            <p class="isp-topbar-title">{{ page_heading|default:"ISP Management" }}</p>
+            <p class="isp-topbar-subtitle">{{ page_subtitle|default:"Manage your customers and services" }}</p>
+          </div>
+        </div>
+        <div class="isp-topbar-right">
+          <div class="isp-search" aria-label="Search is not available yet"><i class="bi bi-search"></i><span>Search dashboard (coming soon)</span></div>
+          <div class="isp-user">
+            <span class="isp-user-avatar" aria-hidden="true">{{ tenant.name|first|upper }}</span>
+            <div class="isp-user-copy">
+              <div class="isp-user-name">{{ request.user.get_username }}</div>
+              <div class="isp-user-role">{{ request.membership.get_role_display }}</div>
+            </div>
+          </div>
+          <form method="post" action="{% url 'site:logout' %}">
+            {% csrf_token %}
+            <button class="btn btn-sm btn-outline-secondary" type="submit" aria-label="Sign out"><i class="bi bi-box-arrow-right"></i></button>
+          </form>
+        </div>
+      </header>
+      <div class="isp-content">
+        {% block app_content %}{% endblock %}
+      </div>
+    </main>
+  </div>
+</div>
+{% endblock %}
+{% block extra_js %}
+  {{ block.super }}
+  <script>
+    (function () {
+      var sidebar = document.getElementById("isp-sidebar");
+      var toggle = document.querySelector("[data-dashboard-sidebar-toggle]");
+      var close = document.querySelector("[data-dashboard-sidebar-close]");
+      if (!sidebar || !toggle || !close) return;
+
+      function setOpen(open) {
+        sidebar.classList.toggle("is-open", open);
+        close.classList.toggle("is-open", open);
+        toggle.setAttribute("aria-expanded", open ? "true" : "false");
+      }
+
+      toggle.addEventListener("click", function () {
+        setOpen(!sidebar.classList.contains("is-open"));
+      });
+      close.addEventListener("click", function () { setOpen(false); });
+      sidebar.addEventListener("click", function (event) {
+        if (event.target.closest("a")) setOpen(false);
+      });
+      document.addEventListener("keydown", function (event) {
+        if (event.key === "Escape") setOpen(false);
+      });
+    })();
+  </script>
+{% endblock %}

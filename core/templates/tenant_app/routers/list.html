@@ -23,6 +23,7 @@
         <td class="text-nowrap">
           <form method="post" action="{% url 'routers:test' r.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-ba" type="submit" data-once>Test</button></form>
           <a class="btn btn-sm btn-ba-outline" href="{% url 'routers:edit' r.pk %}">Edit</a>
+          <a class="btn btn-sm btn-ba-outline" href="{% url 'site:hotspot_settings' %}?router={{ r.pk }}">Hotspot setup</a>
           <form method="post" action="{% url 'routers:toggle' r.pk %}" class="d-inline">{% csrf_token %}<button class="btn btn-sm btn-ba-outline" type="submit">{% if r.is_enabled %}Disable{% else %}Enable{% endif %}</button></form>
         </td>
       </tr>

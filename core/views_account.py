@@ -68,6 +68,10 @@ def app_home(request):
 
     completed_payments = payments.filter(status="completed")
 
+    today_revenue = completed_payments.filter(
+        completed_at__date=today,
+    ).aggregate(total=Sum("amount"))["total"] or 0
+
     month_revenue = completed_payments.filter(
         completed_at__date__gte=month_start,
         completed_at__date__lte=today,
@@ -82,6 +86,7 @@ def app_home(request):
         "hotspot_count": customers.filter(service_type="hotspot").count(),
         "pppoe_count": customers.filter(service_type="pppoe").count(),
         "package_count": packages.filter(is_active=True).count(),
+        "today_revenue": today_revenue,
         "month_revenue": month_revenue,
         "recent_payments": payments.order_by("-created_at")[:5],
     })

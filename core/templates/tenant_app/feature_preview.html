@@ -1,0 +1,89 @@
+{% extends "tenant_app/base_app.html" %}
+
+{% block title %}{{ preview.title }} | {{ tenant.name }}{% endblock %}
+
+{% block app_content %}
+<section class="py-4 py-lg-5">
+  <div class="container">
+    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
+      <div>
+        <div class="text-muted small">ISP MANAGEMENT / INTEGRATION REQUIRED</div>
+        <h1 class="h3 fw-bold mb-1"><i class="bi {{ preview.icon }} me-2 text-primary"></i>{{ preview.title }}</h1>
+        <p class="text-muted mb-0">{{ preview.description }}</p>
+      </div>
+      <a href="{% url 'site:app_home' %}" class="btn btn-outline-secondary">Dashboard</a>
+    </div>
+
+    <div class="alert alert-info d-flex align-items-start gap-2" role="status">
+      <i class="bi bi-info-circle-fill mt-1"></i>
+      <div>
+        <strong>Front-end preview only; not connected yet.</strong> This preview does not save settings or perform actions.
+        {% if preview.dependency %}<div class="mt-1">{{ preview.dependency }}</div>{% endif %}
+      </div>
+    </div>
+
+    {% if preview.cards %}
+    <div class="row g-3 mb-4">
+      {% for card in preview.cards %}
+      <div class="col-sm-6 col-lg-4">
+        <div class="card border-0 shadow-sm h-100"><div class="card-body">
+          <div class="text-muted small">{{ card }}</div>
+          <div class="h3 fw-bold mb-0">—</div>
+          <div class="small text-muted">Awaiting backend integration</div>
+        </div></div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if preview.fields %}
+    <div class="card border-0 shadow-sm mb-4">
+      <div class="card-header bg-white py-3"><h2 class="h5 fw-bold mb-0">{{ preview.title }} settings</h2></div>
+      <div class="card-body">
+        <form>
+          <div class="row g-3">
+            {% for field in preview.fields %}
+            <div class="{% if field.kind == 'textarea' %}col-12{% else %}col-md-6{% endif %}">
+              <label class="form-label">{{ field.label }}</label>
+              {% if field.kind == "textarea" %}
+                <textarea class="form-control" rows="4" placeholder="{{ field.placeholder }}" disabled></textarea>
+              {% elif field.kind == "select" %}
+                <select class="form-select" disabled><option>{{ field.placeholder }}</option></select>
+              {% else %}
+                <input class="form-control" type="{{ field.type|default:'text' }}" placeholder="{{ field.placeholder }}" disabled>
+              {% endif %}
+            </div>
+            {% endfor %}
+          </div>
+          {% if preview.action %}
+          <div class="mt-4"><button type="button" class="btn btn-primary" disabled>{{ preview.action }}</button></div>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+    {% endif %}
+
+    {% if preview.columns %}
+    <div class="card border-0 shadow-sm">
+      <div class="card-header bg-white py-3 d-flex justify-content-between align-items-center">
+        <h2 class="h5 fw-bold mb-0">{{ preview.title }}</h2>
+        <span class="badge text-bg-secondary">Backend pending</span>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light"><tr>
+            {% for column in preview.columns %}<th {% if forloop.first %}class="ps-3"{% endif %}>{{ column }}</th>{% endfor %}
+          </tr></thead>
+          <tbody><tr>
+            <td colspan="{{ preview.columns|length }}" class="text-center text-muted py-5">
+              <i class="bi bi-inbox fs-2 d-block mb-2"></i>
+              No records to display until this feature is connected.
+            </td>
+          </tr></tbody>
+        </table>
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</section>
+{% endblock %}

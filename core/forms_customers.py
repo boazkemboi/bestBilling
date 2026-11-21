@@ -1,8 +1,74 @@
 from django import forms
 from django.core.exceptions import ValidationError
 from django.db.models import Q
+from decimal import Decimal
+from datetime import date
 
-from .models import Customer, Package, Router
+from .models import Customer, Package, Router, TenantCustomerField
+
+
+def _add_tenant_custom_fields(form, tenant):
+    form.custom_field_definitions = list(
+        TenantCustomerField.objects.filter(
+            tenant=tenant,
+            is_active=True,
+        )
+    )
+    for definition in form.custom_field_definitions:
+        field_kwargs = {
+            "label": definition.label,
+            "required": definition.is_required,
+        }
+        if definition.field_type == "number":
+            custom_field = forms.DecimalField(
+                max_digits=12,
+                decimal_places=2,
+                **field_kwargs,
+            )
+        elif definition.field_type == "date":
+            custom_field = forms.DateField(
+                widget=forms.DateInput(attrs={"type": "date"}),
+                **field_kwargs,
+            )
+        elif definition.field_type == "boolean":
+            custom_field = forms.TypedChoiceField(
+                choices=[("", "---------"), ("true", "Yes"), ("false", "No")],
+                coerce=lambda value: value == "true",
+                empty_value=None,
+                required=definition.is_required,
+                label=definition.label,
+            )
+        elif definition.field_type == "choice":
+            custom_field = forms.ChoiceField(
+                choices=[("", "---------")] + [
+                    (option, option) for option in definition.options
+                ],
+                **field_kwargs,
+            )
+        else:
+            custom_field = forms.CharField(
+                max_length=250,
+                **field_kwargs,
+            )
+        form.fields[definition.slug] = custom_field
+        form.fields[definition.slug].widget.attrs["class"] = "form-select" if (
+            definition.field_type in ("boolean", "choice")
+        ) else "form-control"
+
+
+def _custom_field_values(form, existing=None):
+    values = dict(existing or {})
+    for definition in form.custom_field_definitions:
+        value = form.cleaned_data.get(definition.slug)
+        if value is None or value == "":
+            values.pop(definition.slug, None)
+        elif isinstance(value, date):
+            values[definition.slug] = value.isoformat()
+        elif isinstance(value, Decimal):
+            values[definition.slug] = format(value, "f")
+        else:
+            values[definition.slug] = value
+    return values
 
 
 class CustomerCreateForm(forms.ModelForm):
@@ -18,6 +84,7 @@ class CustomerCreateForm(forms.ModelForm):
         fields = [
             "name",
             "phone",
+            "messaging_consent",
             "username",
             "password",
             "account_number",
@@ -56,6 +123,8 @@ class CustomerCreateForm(forms.ModelForm):
         self.fields["mikrotik_router"].label = "Router"
 
         self.fields["service_type"].widget.attrs["class"] = "form-select"
+        self.fields["messaging_consent"].label = "Messaging consent recorded"
+        _add_tenant_custom_fields(self, tenant)
 
         for field in self.fields.values():
             if isinstance(field.widget, forms.Select):
@@ -130,6 +199,7 @@ class CustomerCreateForm(forms.ModelForm):
         # Registration does not activate service or synchronize a router.
         customer.is_active = False
         customer.expiry_date = None
+        customer.custom_fields = _custom_field_values(self)
 
         if commit:
             customer.save()
@@ -139,13 +209,30 @@ class CustomerCreateForm(forms.ModelForm):
 
 
 class CustomerUpdateForm(forms.ModelForm):
-    """Edit subscriber details without exposing or changing stored passwords."""
+    """Edit subscriber details and optionally rotate credentials without displaying stored secrets."""
+
+    password = forms.CharField(
+        required=False,
+        min_length=4,
+        max_length=128,
+        strip=False,
+        widget=forms.PasswordInput(render_value=False),
+        help_text="Leave blank to keep the current subscriber password.",
+    )
+    pppoe_password = forms.CharField(
+        required=False,
+        max_length=128,
+        strip=False,
+        widget=forms.PasswordInput(render_value=False),
+        help_text="Leave blank to keep the current PPPoE password.",
+    )
 
     class Meta:
         model = Customer
         fields = [
             "name",
             "phone",
+            "messaging_consent",
             "username",
             "account_number",
             "service_type",
@@ -177,10 +264,18 @@ class CustomerUpdateForm(forms.ModelForm):
         self.fields["mikrotik_router"].required = False
         self.fields["mikrotik_router"].empty_label = "Default router"
         self.fields["mikrotik_router"].label = "Router"
+        self.fields["messaging_consent"].label = "Messaging consent recorded"
+        _add_tenant_custom_fields(self, tenant)
+        for definition in self.custom_field_definitions:
+            self.initial[definition.slug] = (self.instance.custom_fields or {}).get(
+                definition.slug
+            )
 
         for field in self.fields.values():
             if isinstance(field.widget, forms.Select):
                 field.widget.attrs["class"] = "form-select"
+            elif isinstance(field.widget, forms.CheckboxInput):
+                field.widget.attrs["class"] = "form-check-input"
             else:
                 field.widget.attrs["class"] = "form-control"
 
@@ -240,11 +335,44 @@ class CustomerUpdateForm(forms.ModelForm):
                 "Enter the PPPoE username for this subscriber.",
             )
 
+        if service_type == "pppoe" and not cleaned.get("pppoe_password") and not self.instance.pppoe_password:
+            self.add_error(
+                "pppoe_password",
+                "Enter a PPPoE password for this subscriber.",
+            )
+
+        if self.instance.credentials_reset_required:
+            if not cleaned.get("password"):
+                self.add_error(
+                    "password",
+                    "Enter a new subscriber password before this restored account can be used.",
+                )
+            if service_type == "pppoe" and not cleaned.get("pppoe_password"):
+                self.add_error(
+                    "pppoe_password",
+                    "Enter a new PPPoE password before this restored account can be used.",
+                )
+
+        if cleaned.get("password") and len(cleaned["password"]) < 4:
+            self.add_error("password", "Subscriber passwords must contain at least 4 characters.")
+
         return cleaned
 
     def save(self, commit=True):
         customer = super().save(commit=False)
         customer.tenant = self.tenant
+        customer.custom_fields = _custom_field_values(
+            self,
+            customer.custom_fields,
+        )
+        if self.cleaned_data.get("password"):
+            customer.password = self.cleaned_data["password"]
+        if self.cleaned_data.get("pppoe_password"):
+            customer.pppoe_password = self.cleaned_data["pppoe_password"]
+        if self.cleaned_data.get("password") and (
+            customer.service_type != "pppoe" or self.cleaned_data.get("pppoe_password")
+        ):
+            customer.credentials_reset_required = False
 
         if commit:
             customer.save()
@@ -280,8 +408,25 @@ class CustomerActivationForm(forms.Form):
 
     def __init__(self, *args, tenant, customer, **kwargs):
         super().__init__(*args, **kwargs)
+        self.customer = customer
         self.fields["package"].queryset = Package.objects.filter(
             tenant=tenant,
             is_active=True,
             service_type=customer.service_type,
         ).order_by("price", "name")
+
+    def clean(self):
+        cleaned = super().clean()
+        if not self.customer.password:
+            raise ValidationError(
+                "Set a subscriber password before activating this account."
+            )
+        if self.customer.credentials_reset_required:
+            raise ValidationError(
+                "Reset this subscriber's credentials before activating the restored account."
+            )
+        if self.customer.service_type == "pppoe" and not self.customer.pppoe_password:
+            raise ValidationError(
+                "Set a PPPoE password before activating this account."
+            )
+        return cleaned

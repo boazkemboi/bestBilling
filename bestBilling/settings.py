@@ -207,6 +207,10 @@ MPESA_BASE_URL = os.getenv(
     "MPESA_BASE_URL",
     "https://api.safaricom.co.ke"
 )
+MPESA_ALLOW_SHARED_CREDENTIALS = env_bool(
+    "MPESA_ALLOW_SHARED_CREDENTIALS",
+    False,
+)
 
 # Legacy compatibility
 CONSUMER_KEY = MPESA_CONSUMER_KEY

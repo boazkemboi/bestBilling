@@ -6,14 +6,16 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods
 
+from .audit_services import record_audit_event
 from .forms_customers import (
     CustomerActivationForm,
     CustomerCreateForm,
     CustomerUpdateForm,
 )
-from .models import Customer, Package, Payment
+from .models import Customer, Package, Payment, TenantCustomerField
 from .permissions import tenant_member_required
 from .services import activate_customer, sync_customer_to_router
+from .notification_services import send_tenant_notification
 
 
 @tenant_member_required()
@@ -67,6 +69,14 @@ def customer_create(request):
 
     if request.method == "POST" and form.is_valid():
         customer = form.save()
+        record_audit_event(
+            tenant=request.tenant,
+            actor=request.user,
+            action="customer.created",
+            object_type="Customer",
+            object_id=customer.pk,
+            summary=f"Subscriber account '{customer.username}' was created.",
+        )
         messages.success(
             request,
             f"Subscriber {customer.username} was registered successfully. "
@@ -89,12 +99,25 @@ def customer_detail(request, customer_id):
         pk=customer_id,
     )
 
+    custom_field_values = [
+        {
+            "label": definition.label,
+            "value": customer.custom_fields.get(definition.slug),
+            "field_type": definition.field_type,
+        }
+        for definition in TenantCustomerField.objects.filter(
+            tenant=request.tenant,
+        ).order_by("position", "label")
+        if definition.slug in customer.custom_fields
+    ]
+
     return render(
         request,
         "tenant_app/customers/detail.html",
         {
             "tenant": request.tenant,
             "customer": customer,
+            "custom_field_values": custom_field_values,
         },
     )
 
@@ -115,6 +138,14 @@ def customer_edit(request, customer_id):
 
     if request.method == "POST" and form.is_valid():
         form.save()
+        record_audit_event(
+            tenant=request.tenant,
+            actor=request.user,
+            action="customer.updated",
+            object_type="Customer",
+            object_id=customer.pk,
+            summary=f"Subscriber account '{customer.username}' was updated.",
+        )
         messages.success(
             request,
             f"Subscriber {customer.username} was updated successfully.",
@@ -204,6 +235,33 @@ def customer_activate(request, customer_id):
                 "succeeded" if synced else "failed"
             )
             payment.save(update_fields=["router_sync_status"])
+            record_audit_event(
+                tenant=request.tenant,
+                actor=request.user,
+                action="customer.activated",
+                object_type="Customer",
+                object_id=customer.pk,
+                summary=f"Subscriber '{customer.username}' was activated; router synchronization {'succeeded' if synced else 'failed'}.",
+            )
+            record_audit_event(
+                tenant=request.tenant,
+                actor=request.user,
+                action="payment.recorded",
+                object_type="Payment",
+                object_id=payment.pk,
+                summary=f"Payment for subscriber '{customer.username}' was recorded.",
+            )
+            send_tenant_notification(
+                tenant=request.tenant,
+                event_type="payment",
+                dedupe_key=f"payment:{payment.pk}:completed",
+                subject="ISP subscription payment recorded",
+                body=(
+                    f"Payment {payment.pk} for subscriber {customer.username} "
+                    f"was recorded. Router synchronization "
+                    f"{'succeeded' if synced else 'failed'}."
+                ),
+            )
 
             if synced:
                 messages.success(

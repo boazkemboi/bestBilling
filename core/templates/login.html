@@ -494,25 +494,6 @@
         }
 
         /**
-         * Generate random account number
-         */
-        function generateAccountNumber(length = 10) {
-            try {
-                const chars = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789";
-                let accountNumber = "";
-                for (let i = 0; i < length; i++) {
-                    accountNumber += chars.charAt(Math.floor(Math.random() * chars.length));
-                }
-                storeAccountNumberInCookie(accountNumber);
-                console.log("Generated Account Number:", accountNumber);
-                return accountNumber;
-            } catch (error) {
-                console.error("Error generating account number:", error);
-                return "TEMP" + Date.now();
-            }
-        }
-
-        /**
          * Store account number in cookie for 7 days
          */
         function storeAccountNumberInCookie(accountNumber) {
@@ -652,21 +633,21 @@
                 const formattedPhone = formatPhoneNumber(phoneNumber);
                 console.log("Formatted phone:", formattedPhone);
                 
-                let accountNumber = getAccountNumberFromCookie();
-                if (!accountNumber) {
-                    accountNumber = generateAccountNumber();
+                const accountNumber = getAccountNumberFromCookie();
+                const checkoutPayload = {
+                    phone_number: formattedPhone,
+                    plan_id: window.currentPlanId,
+                    router_id: window.currentRouterId
+                };
+                if (accountNumber) {
+                    checkoutPayload.account_number = accountNumber;
                 }
                 
                 // Make API request
                 const response = await fetch('/api/grant/', {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({
-                        phone_number: formattedPhone,
-                        plan_id: window.currentPlanId,
-                        router_id: window.currentRouterId,
-                        account_number: accountNumber
-                    })
+                    body: JSON.stringify(checkoutPayload)
                 });
                 
                 if (!response.ok) {
@@ -683,6 +664,7 @@
                     if (!verifiedAccount || !checkoutId) {
                         throw new Error('Payment verification details were not returned.');
                     }
+                    storeAccountNumberInCookie(verifiedAccount);
                     showVerificationModal(verifiedAccount, formattedPhone, checkoutId);
                 } else {
                     showMessage('modalMessage', data.message || 'Payment processing failed', 'error');
@@ -725,13 +707,13 @@
                     if (data.Status === 'success') {
                         clearInterval(verifyInterval);
                         document.getElementById('verifyStatus').textContent = '✓ Verified';
-                        document.getElementById('usernameInput').value = data.username;
-                        document.getElementById('passwordInput').value = data.tyhK;
-                        
+                        document.getElementById('verificationText').textContent =
+                            data.Message || 'Payment completed. Sign in with your existing account credentials.';
+                        document.querySelector('#verificationModal .spinner').style.display = 'none';
+                        document.querySelector('#verificationModal .modal-btn-cancel').textContent = 'Close';
                         setTimeout(() => {
                             closeVerificationModal();
-                            document.getElementById('submitBtn').click();
-                        }, 1500);
+                        }, 5000);
                         
                     } else if (data.Status === 'danger') {
                         clearInterval(verifyInterval);
@@ -837,14 +819,8 @@
                 const data = await response.json();
                 
                 if (data.status === 'success') {
-                    msgElement.textContent = '✓ MPESA code redeemed successfully!';
+                    msgElement.textContent = data.message || '✓ Payment confirmed. Sign in with your existing account credentials.';
                     msgElement.className = 'text-green-500';
-                    document.getElementById('usernameInput').value = data.username;
-                    document.getElementById('passwordInput').value = data.tyhK;
-                    
-                    setTimeout(() => {
-                        document.getElementById('submitBtn').click();
-                    }, 1000);
                 } else {
                     msgElement.textContent = '✗ ' + (data.message || 'Code redemption failed');
                     msgElement.className = 'text-red-500';
@@ -890,7 +866,6 @@
                 const accountNumber = getAccountNumberFromCookie();
                 if (accountNumber) {
                     document.getElementById('usernameInput').value = accountNumber;
-                    document.getElementById('passwordInput').value = '1234';
                     console.log("Auto-filled login for:", accountNumber);
                 }
             } catch (error) {

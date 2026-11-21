@@ -1,0 +1,30 @@
+{% extends "tenant_app/base_app.html" %}
+
+{% block title %}Bulk messaging | {{ tenant.name }}{% endblock %}
+
+{% block app_content %}
+<div class="isp-page-heading">
+  <div><h1>Bulk messaging</h1><p>{{ page_subtitle }}</p></div>
+  <a href="{% url 'site:message_logs' %}" class="btn btn-outline-secondary">Message logs</a>
+</div>
+
+<section class="isp-card p-3 p-lg-4" style="max-width: 850px">
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}
+    <div class="mb-3 {% if field.name == 'confirm_send' %}form-check{% endif %}">
+      {{ field }}
+      <label for="{{ field.id_for_label }}" class="{% if field.name == 'confirm_send' %}form-check-label{% else %}form-label fw-semibold{% endif %}">{{ field.label }}</label>
+      {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+      {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+    </div>
+    {% endfor %}
+    <div class="alert alert-warning small">
+      This queues messages; it does not send them in the web request. A scheduled worker must run
+      <code>python manage.py dispatch_isp_messages</code>. Each batch is capped at 100 subscribers.
+    </div>
+    <button class="btn btn-primary" type="submit">Queue campaign</button>
+  </form>
+</section>
+{% endblock %}

@@ -14,7 +14,11 @@ HOST_A = "isp-a.example.com"
 HOST_B = "isp-b.example.com"
 
 
-@override_settings(ALLOWED_HOSTS=["*"], TENANT_MIDDLEWARE_ENABLED=True)
+@override_settings(
+    ALLOWED_HOSTS=["*"],
+    TENANT_MIDDLEWARE_ENABLED=True,
+    MPESA_ALLOW_SHARED_CREDENTIALS=True,
+)
 class PaymentTenancyTests(TestCase):
 
     @classmethod
@@ -306,13 +310,56 @@ class PaymentTenancyTests(TestCase):
             data["account_number"],
             created_customer.account_number,
         )
-        self.assertIn("username", data)
-        self.assertIn("service_type", data)
+        self.assertNotIn("username", data)
+        self.assertNotIn("service_type", data)
 
         payment = Payment.objects.get(
             checkout_request_id="ALPHA-DARAJA-001",
         )
         self.assertEqual(payment.tenant_id, self.a.pk)
+
+    def test_hotspot_authentication_is_scoped_to_the_request_tenant(self):
+        Customer.objects.create(
+            tenant=self.a,
+            phone="0711000010",
+            username="shared-hotspot-name",
+            password="alpha-secret",
+            is_active=False,
+        )
+        Customer.objects.create(
+            tenant=self.b,
+            phone="0722000010",
+            username="shared-hotspot-name",
+            password="bravo-secret",
+            is_active=True,
+        )
+
+        response = self.client.get(
+            "/api/authenticate/?username=shared-hotspot-name",
+            HTTP_HOST=HOST_A,
+        )
+        response_b = self.client.get(
+            "/api/authenticate/?username=shared-hotspot-name",
+            HTTP_HOST=HOST_B,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.content, b"DENY")
+        self.assertEqual(response_b.content, b"ALLOW")
+
+    @patch("core.views.stk_push")
+    def test_new_public_hotspot_account_does_not_use_a_default_password(self, stk):
+        stk.return_value = {"CheckoutRequestID": "RANDOM-CREDENTIALS"}
+
+        response = self.grant({
+            "phone_number": "0711000011",
+            "plan_id": self.package_a.pk,
+        })
+
+        self.assertEqual(response.status_code, 200)
+        customer = Customer.objects.get(tenant=self.a, phone="254711000011")
+        self.assertNotEqual(customer.password, "1234")
+        self.assertGreaterEqual(len(customer.password), 12)
 
     # ---------------------------------------------------------
     # Verification isolation and exact checkout matching
@@ -362,7 +409,7 @@ class PaymentTenancyTests(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["Status"], "pending")
 
-    def test_exact_checkout_id_returns_completed_credentials(self):
+    def test_exact_checkout_id_confirms_payment_without_disclosing_credentials(self):
         self.customer_a.package = self.package_a
         self.customer_a.is_active = True
         self.customer_a.save(update_fields=["package", "is_active"])
@@ -380,7 +427,9 @@ class PaymentTenancyTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["Status"], "success")
-        self.assertEqual(response.json()["username"], self.customer_a.username)
+        self.assertNotIn("username", response.json())
+        self.assertNotIn("tyhK", response.json())
+        self.assertIn("Message", response.json())
 
     def test_exact_checkout_id_returns_failed_status(self):
         payment = self.create_payment(
@@ -420,6 +469,32 @@ class PaymentTenancyTests(TestCase):
 
         self.assertEqual(response.status_code, 404)
         sync.assert_not_called()
+
+    @patch("core.views.sync_customer_to_router", return_value=True)
+    def test_mpesa_receipt_redemption_does_not_disclose_credentials(self, sync):
+        self.customer_a.package = self.package_a
+        self.customer_a.is_active = True
+        self.customer_a.save(update_fields=["package", "is_active"])
+        self.create_payment(
+            customer=self.customer_a,
+            package=self.package_a,
+            checkout_id="ALPHA-RECEIPT-001",
+            status="completed",
+            receipt="ALPHARECEIPT",
+        )
+
+        response = self.client.post(
+            "/api/redeem_mpesa_code/",
+            data=json.dumps({"mpesa_code": "ALPHARECEIPT"}),
+            content_type="application/json",
+            HTTP_HOST=HOST_A,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["status"], "success")
+        self.assertNotIn("username", response.json())
+        self.assertNotIn("tyhK", response.json())
+        sync.assert_called_once_with(self.customer_a)
 
     # ---------------------------------------------------------
     # Callback validation and idempotency
@@ -675,7 +750,8 @@ class PaymentTenancyTests(TestCase):
 
         self.assertEqual(data["status"], "success")
         self.assertEqual(data["account_number"], "ALPHA001")
-        self.assertEqual(data["service_type"], "hotspot")
+        self.assertNotIn("username", data)
+        self.assertNotIn("service_type", data)
 
         stk.assert_called_once_with(
             "254722333444",

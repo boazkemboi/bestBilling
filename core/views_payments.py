@@ -38,12 +38,17 @@ def payment_list(request):
             | Q(customer__account_number__icontains=search)
             | Q(customer__pppoe_username__icontains=search)
             | Q(mpesa_code__icontains=search)
+            | Q(payment_reference__icontains=search)
             | Q(checkout_request_id__icontains=search)
             | Q(package__name__icontains=search)
         )
 
     if status in ("pending", "completed", "failed"):
         payments = payments.filter(status=status)
+
+    payment_method = request.GET.get("method", "").strip()
+    if payment_method in ("mpesa", "cash", "bank", "other"):
+        payments = payments.filter(payment_method=payment_method)
 
     if service_type in ("hotspot", "pppoe"):
         payments = payments.filter(customer__service_type=service_type)
@@ -57,10 +62,13 @@ def payment_list(request):
 
     return render(request, "tenant_app/payments/list.html", {
         "tenant": request.tenant,
+        "page_heading": "Payments",
+        "page_subtitle": "Subscriber payment history and router synchronization status",
         "payments": page_obj,
         "page_obj": page_obj,
         "search": search,
         "selected_status": status,
+        "selected_method": payment_method,
         "selected_service": service_type,
         "selected_router_sync": router_sync_status,
         "total_payments": total_payments,
@@ -76,5 +84,7 @@ def payment_detail(request, payment_id):
 
     return render(request, "tenant_app/payments/detail.html", {
         "tenant": request.tenant,
+        "page_heading": f"Payment #{payment.pk}",
+        "page_subtitle": "Read-only transaction details",
         "payment": payment,
     })

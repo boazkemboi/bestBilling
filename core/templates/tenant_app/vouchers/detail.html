@@ -1,0 +1,24 @@
+{% extends "tenant_app/base_app.html" %}
+
+{% block title %}Voucher details | {{ tenant.name }}{% endblock %}
+
+{% block app_content %}
+<div class="isp-page-heading">
+  <div><h1>Voucher details</h1><p>Voucher code is never shown after its one-time generation.</p></div>
+  <a href="{% url 'site:voucher_list' %}" class="btn btn-outline-secondary">Back to inventory</a>
+</div>
+
+<section class="isp-card p-3 p-lg-4" style="max-width: 760px">
+  <dl class="row mb-0">
+    <dt class="col-sm-4">Code suffix</dt><dd class="col-sm-8 font-monospace">••••-{{ voucher.code_suffix }}</dd>
+    <dt class="col-sm-4">Batch</dt><dd class="col-sm-8">{{ voucher.batch_name|default:"—" }}</dd>
+    <dt class="col-sm-4">Package</dt><dd class="col-sm-8">{{ voucher.package.name }}</dd>
+    <dt class="col-sm-4">Router</dt><dd class="col-sm-8">{{ voucher.router.name }}</dd>
+    <dt class="col-sm-4">Status</dt><dd class="col-sm-8">{{ voucher.get_status_display }}</dd>
+    <dt class="col-sm-4">Expires</dt><dd class="col-sm-8">{{ voucher.expires_at|date:"d M Y, H:i" }}</dd>
+    <dt class="col-sm-4">Redeemed</dt><dd class="col-sm-8">{{ voucher.redeemed_at|date:"d M Y, H:i"|default:"—" }}</dd>
+    <dt class="col-sm-4">Subscriber</dt><dd class="col-sm-8">{{ voucher.customer.username|default:"—" }}</dd>
+    <dt class="col-sm-4">Router sync</dt><dd class="col-sm-8">{{ voucher.get_router_sync_status_display }}</dd>
+  </dl>
+</section>
+{% endblock %}

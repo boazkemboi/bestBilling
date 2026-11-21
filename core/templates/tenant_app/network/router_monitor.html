@@ -1,0 +1,48 @@
+{% extends "tenant_app/base_app.html" %}
+
+{% block title %}Router monitor | {{ tenant.name }}{% endblock %}
+
+{% block app_content %}
+<div class="isp-page-heading">
+  <div><h1>Router monitor</h1><p>Availability reflects the latest saved API connection test; it is not a continuous uptime monitor.</p></div>
+  <a href="{% url 'routers:list' %}" class="btn btn-outline-primary">Manage routers</a>
+</div>
+
+<div class="row g-3 mb-4">
+  <div class="col-sm-6"><div class="isp-card p-3"><div class="text-muted small">Last test succeeded</div><div class="h3 fw-bold mb-0">{{ online_count }}</div></div></div>
+  <div class="col-sm-6"><div class="isp-card p-3"><div class="text-muted small">Last test failed</div><div class="h3 fw-bold mb-0">{{ offline_count }}</div></div></div>
+</div>
+
+<div class="isp-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light"><tr><th class="ps-3">Router</th><th>Enabled</th><th>Last connection test</th><th>Checked</th><th></th></tr></thead>
+      <tbody>
+        {% for router in routers %}
+        <tr>
+          <td class="ps-3 fw-semibold">{{ router.name }}</td>
+          <td>{% if router.is_enabled %}<span class="badge text-bg-success">Enabled</span>{% else %}<span class="badge text-bg-secondary">Disabled</span>{% endif %}</td>
+          <td>
+            {% if router.last_test_ok == True %}<span class="badge text-bg-success">Connected</span>
+            {% elif router.last_test_ok == False %}<span class="badge text-bg-danger">Failed</span>
+            {% else %}<span class="badge text-bg-secondary">Not tested</span>{% endif %}
+            {% if router.last_test_message %}<div class="small text-muted mt-1">{{ router.last_test_message }}</div>{% endif %}
+          </td>
+          <td>{{ router.last_test_at|date:"d M Y, H:i"|default:"—" }}</td>
+          <td class="text-nowrap">
+            {% if router.is_enabled %}
+            <form method="post" action="{% url 'routers:test' router.pk %}" class="d-inline">
+              {% csrf_token %}<button class="btn btn-sm btn-outline-primary" type="submit">Test now</button>
+            </form>
+            {% endif %}
+            <a href="{% url 'site:hotspot_settings' %}?router={{ router.pk }}" class="btn btn-sm btn-outline-secondary">Hotspot setup</a>
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="5" class="text-center text-muted py-5">No routers are registered for this ISP.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

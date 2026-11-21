@@ -71,6 +71,19 @@ class RouterViewTests(TestCase):
         self.assertNotIn("pw-secret", router.password_encrypted)
         self.assertEqual(router.get_password(), "pw-secret")
 
+    def test_create_shows_configuration_error_when_encryption_key_is_missing(self):
+        self.client.force_login(self.admin_a)
+        with mock.patch.dict(os.environ, {"BA_ENCRYPTION_KEYS": ""}):
+            response = self.client.post(
+                "/app/routers/new/",
+                self.payload(),
+                HTTP_HOST=HOST_A,
+            )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, "Router credentials cannot be saved because encryption is unavailable or invalid")
+        self.assertFalse(Router.objects.filter(tenant=self.a).exists())
+
     def test_password_never_rendered(self):
         router = self.make(self.a)
         self.client.force_login(self.owner_a)

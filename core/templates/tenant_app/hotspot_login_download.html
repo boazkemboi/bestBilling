@@ -1,0 +1,174 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="{{ portal_settings.description }}">
+  <title>{{ portal_settings.portal_title }} Wi-Fi</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --accent: {{ theme.primary }};
+      --accent-dark: {{ theme.dark }};
+      --accent-soft: {{ theme.light }};
+      --card-radius: {{ card_radius }};
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: #1f2937;
+      background: linear-gradient(160deg, var(--accent-soft), #f8fafc 48%, #eef2f7);
+      font: 16px/1.5 Arial, Helvetica, sans-serif;
+    }
+    .page { width: min(100% - 32px, 920px); margin: 0 auto; padding: 28px 0 42px; }
+    .brand, .panel, .plan { border: 1px solid #e5e7eb; background: #fff; box-shadow: 0 12px 35px rgba(15, 23, 42, .08); }
+    .brand { padding: 28px; border-radius: 16px; color: #fff; background: var(--accent-dark); }
+    .brand-mark { display: inline-grid; width: 42px; height: 42px; place-items: center; margin-right: 10px; border-radius: 50%; color: var(--accent-dark); background: #fff; font-size: 21px; vertical-align: middle; }
+    h1 { display: inline; margin: 0; font-size: clamp(1.35rem, 4vw, 2rem); vertical-align: middle; }
+    .tagline { margin: 12px 0 0 52px; color: rgba(255,255,255,.88); }
+    h2 { margin: 0 0 8px; font-size: 1.25rem; }
+    .subtle { color: #64748b; }
+    .plans { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin: 22px 0; }
+    .plan { padding: 18px; border-radius: var(--card-radius); border-top: 4px solid var(--accent); }
+    .plan-name { margin: 0 0 8px; color: var(--accent-dark); font-weight: 700; }
+    .price { color: #111827; font-size: 1.35rem; font-weight: 800; }
+    .panel { max-width: 520px; margin: 22px auto 0; padding: 24px; border-radius: 16px; }
+    label { display: block; margin: 14px 0 6px; font-size: .9rem; font-weight: 700; }
+    input { width: 100%; padding: 12px; border: 1px solid #cbd5e1; border-radius: 8px; font: inherit; }
+    input:focus { outline: 3px solid var(--accent-soft); border-color: var(--accent); }
+    button { width: 100%; margin-top: 18px; padding: 12px 16px; border: 0; border-radius: 8px; color: #fff; background: var(--accent); font: inherit; font-weight: 700; cursor: pointer; }
+    button:hover { background: var(--accent-dark); }
+    .error { margin: 12px 0; padding: 10px; border-radius: 8px; color: #991b1b; background: #fee2e2; }
+    .status { min-height: 1.5em; margin-top: 10px; color: #334155; font-size: .9rem; }
+    footer { margin-top: 24px; color: #64748b; font-size: .85rem; text-align: center; }
+    @media (max-width: 520px) { .page { width: min(100% - 20px, 920px); padding-top: 10px; } .brand, .panel { padding: 20px; } .tagline { margin-left: 0; } }
+  </style>
+</head>
+<body>
+  <main class="page">
+    <header class="brand">
+      <span class="brand-mark" aria-hidden="true">Wi-Fi</span>
+      <h1>{{ portal_settings.portal_title }}</h1>
+      {% if portal_settings.description %}<p class="tagline">{{ portal_settings.description }}</p>{% endif %}
+    </header>
+
+    {% if portal_settings.package_display_mode == "auto" %}
+    <section aria-labelledby="plans-heading">
+      <h2 id="plans-heading" style="margin-top:24px">Available internet plans</h2>
+      <p class="subtle">Choose a plan from your ISP, then sign in with the account details provided to you.</p>
+      <div class="plans">
+        {% for package in packages %}
+        <article class="plan">
+          <p class="plan-name">{{ package.name }}</p>
+          <div class="price">{{ tenant.currency }} {{ package.price|floatformat:2 }}</div>
+          <p class="subtle">{{ package.duration_label }}{% if package.speed %} · {{ package.speed }}{% endif %}</p>
+        </article>
+        {% empty %}
+        <p class="subtle">No active hotspot plans are available yet.</p>
+        {% endfor %}
+      </div>
+    </section>
+    {% endif %}
+
+    <section class="panel" aria-labelledby="login-heading">
+      <h2 id="login-heading">Connect to Wi-Fi</h2>
+      <p class="subtle">Enter the username and password supplied by your ISP.</p>
+      $(if error)
+      <div class="error">$(error)</div>
+      $(endif)
+
+      <script>
+        function submitHotspotLogin() { return true; }
+      </script>
+      $(if chap-id)
+      <form name="sendin" action="$(link-login-only)" method="post" style="display:none">
+        <input type="hidden" name="username">
+        <input type="hidden" name="password">
+        <input type="hidden" name="dst" value="$(link-orig)">
+        <input type="hidden" name="popup" value="true">
+      </form>
+      <script src="/md5.js"></script>
+      <script>
+        function submitHotspotLogin() {
+          var login = document.forms["login"];
+          var sendin = document.forms["sendin"];
+          sendin.username.value = login.username.value;
+          sendin.password.value = hexMD5('$(chap-id)' + login.password.value + '$(chap-challenge)');
+          sendin.submit();
+          return false;
+        }
+      </script>
+      $(endif)
+      <form name="login" action="$(link-login-only)" method="post" onsubmit="return submitHotspotLogin()">
+        <input type="hidden" name="dst" value="$(link-orig)">
+        <input type="hidden" name="popup" value="true">
+        <label for="username">Username</label>
+        <input id="username" name="username" type="text" value="$(username)" autocomplete="username" required>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+        <button type="submit">Connect</button>
+      </form>
+    </section>
+
+    <section class="panel" aria-labelledby="voucher-heading">
+      <h2 id="voucher-heading">Redeem a voucher</h2>
+      <p class="subtle">Enter a voucher code from {{ tenant.name }}. The code can be used once to activate its hotspot plan.</p>
+      {% if voucher_api_url %}
+      <form id="voucher-form">
+        <label for="voucher-code">Voucher code</label>
+        <input id="voucher-code" name="voucher_code" type="text" autocomplete="off" maxlength="24" required>
+        <button type="submit">Redeem and connect</button>
+      </form>
+      <div id="voucher-status" class="status" role="status" aria-live="polite"></div>
+      {% else %}
+      <p class="subtle">Online voucher redemption is unavailable until this ISP has a verified domain.</p>
+      {% endif %}
+    </section>
+
+    <footer>
+      {% if tenant.contact_phone %}<div>Support: {{ tenant.contact_phone }}</div>{% endif %}
+      {% if tenant.contact_email %}<div>{{ tenant.contact_email }}</div>{% endif %}
+      <div>{{ portal_settings.portal_title }}</div>
+    </footer>
+  </main>
+  {% if voucher_api_url %}
+  <script>
+    document.getElementById("voucher-form").addEventListener("submit", async function (event) {
+      event.preventDefault();
+      var codeInput = document.getElementById("voucher-code");
+      var status = document.getElementById("voucher-status");
+      var button = event.currentTarget.querySelector("button");
+      button.disabled = true;
+      status.textContent = "Checking voucher…";
+      try {
+        var response = await fetch("{{ voucher_api_url|escapejs }}", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ voucher_code: codeInput.value })
+        });
+        var result = await response.json();
+        if (!response.ok) {
+          throw new Error(result.message || "Voucher could not be redeemed.");
+        }
+        document.forms.login.username.value = result.username;
+        document.forms.login.password.value = result.password;
+        status.textContent = "Voucher accepted. Connecting…";
+        if (document.forms.login.requestSubmit) {
+          document.forms.login.requestSubmit();
+        } else {
+          var submitEvent = document.createEvent("Event");
+          submitEvent.initEvent("submit", true, true);
+          if (document.forms.login.dispatchEvent(submitEvent)) {
+            document.forms.login.submit();
+          }
+        }
+      } catch (error) {
+        status.textContent = error.message || "Voucher could not be redeemed.";
+        button.disabled = false;
+      }
+    });
+  </script>
+  {% endif %}
+</body>
+</html>

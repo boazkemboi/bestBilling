@@ -1,0 +1,41 @@
+{% extends "tenant_app/base_app.html" %}
+
+{% block title %}Message logs | {{ tenant.name }}{% endblock %}
+
+{% block app_content %}
+<div class="isp-page-heading">
+  <div><h1>Message logs</h1><p>{{ page_subtitle }}</p></div>
+  <a href="{% url 'site:single_message' %}" class="btn btn-primary">Send message</a>
+</div>
+
+<section class="isp-card p-3 mb-4">
+  <form method="get" class="row g-3 align-items-end">
+    <div class="col-md-4"><label class="form-label" for="msg-phone">Phone</label><input id="msg-phone" class="form-control" name="phone" value="{{ phone_filter }}"></div>
+    <div class="col-md-3"><label class="form-label" for="msg-date">Date</label><input id="msg-date" class="form-control" type="date" name="date" value="{{ date_filter }}"></div>
+    <div class="col-md-3"><label class="form-label" for="msg-channel">Channel</label><select id="msg-channel" class="form-select" name="channel"><option value="">All channels</option><option value="sms" {% if channel_filter == "sms" %}selected{% endif %}>SMS</option><option value="whatsapp" {% if channel_filter == "whatsapp" %}selected{% endif %}>WhatsApp</option></select></div>
+    <div class="col-auto"><button class="btn btn-dark" type="submit">Filter</button></div>
+  </form>
+</section>
+
+<div class="isp-card">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light"><tr><th class="ps-3">Date</th><th>Channel</th><th>Phone</th><th>Message</th><th>Status</th><th>Provider result</th></tr></thead>
+      <tbody>
+        {% for item in page_obj %}
+        <tr>
+          <td class="ps-3 text-nowrap">{{ item.created_at|date:"d M Y, H:i" }}</td>
+          <td>{{ item.get_channel_display }}</td>
+          <td>{{ item.recipient }}</td>
+          <td style="max-width:360px">{{ item.body|truncatechars:180 }}</td>
+          <td>{% if item.status == "sent" %}<span class="badge text-bg-success">Accepted</span>{% elif item.status == "failed" %}<span class="badge text-bg-danger">Failed</span>{% elif item.status == "processing" %}<span class="badge text-bg-primary">Processing</span>{% else %}<span class="badge text-bg-warning">Queued</span>{% endif %}</td>
+          <td>{{ item.error_message|default:item.provider_reference|default:"—" }}</td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="6" class="text-center text-muted py-5">No messages match these filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,29 @@
+{% extends "tenant_app/base_app.html" %}
+
+{% block title %}General settings | {{ tenant.name }}{% endblock %}
+
+{% block app_content %}
+<div class="isp-page-heading">
+  <div>
+    <h1>General settings</h1>
+    <p>Update the ISP profile shown to your team and subscribers.</p>
+  </div>
+</div>
+
+<section class="isp-card p-3 p-lg-4" style="max-width: 860px" aria-labelledby="tenant-settings-title">
+  <h2 id="tenant-settings-title" class="h5 fw-bold mb-3">Business profile</h2>
+  <form method="post" novalidate>
+    {% csrf_token %}
+    {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+    {% for field in form %}
+      <div class="mb-3">
+        <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+        {{ field }}
+        {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+        {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+      </div>
+    {% endfor %}
+    <button class="btn isp-primary-btn" type="submit"><i class="bi bi-save me-1"></i>Save settings</button>
+  </form>
+</section>
+{% endblock %}

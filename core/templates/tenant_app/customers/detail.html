@@ -22,6 +22,12 @@
       {% endif %}
     </div>
 
+    {% if customer.credentials_reset_required %}
+    <div class="alert alert-warning" role="status">
+      This subscriber was restored without its original password. Edit the account and set new credentials before activating service.
+    </div>
+    {% endif %}
+
     <div class="row g-4">
       <div class="col-lg-8">
         <div class="card border-0 shadow-sm">
@@ -76,6 +82,18 @@
                 <div class="small text-muted">Last updated</div>
                 <div class="fw-semibold">{{ customer.updated_at|date:"d M Y, H:i" }}</div>
               </div>
+              {% for custom_field in custom_field_values %}
+              <div class="col-md-6">
+                <div class="small text-muted">{{ custom_field.label }}</div>
+                <div class="fw-semibold">
+                  {% if custom_field.field_type == "boolean" %}
+                    {% if custom_field.value %}Yes{% else %}No{% endif %}
+                  {% else %}
+                    {{ custom_field.value|default:"—" }}
+                  {% endif %}
+                </div>
+              </div>
+              {% endfor %}
             </div>
           </div>
         </div>

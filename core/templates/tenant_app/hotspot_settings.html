@@ -1,0 +1,149 @@
+{% extends "tenant_app/base_app.html" %}
+
+{% block title %}Hotspot settings | {{ tenant.name }}{% endblock %}
+
+{% block app_content %}
+<div class="isp-page-heading">
+  <div>
+    <h1>Hotspot login page</h1>
+    <p>Customize a MikroTik-compatible <code>login.html</code>, download it, and follow the router setup guide.</p>
+  </div>
+  {% if selected_router %}
+  <div class="isp-date-label"><i class="bi bi-router"></i>{{ selected_router.name }}</div>
+  {% endif %}
+</div>
+
+{% if not routers %}
+  <div class="alert alert-warning">
+    Add a router before configuring a hotspot login page.
+    <a href="{% url 'routers:create' %}" class="alert-link">Add router</a>
+  </div>
+{% else %}
+  <div class="row g-4">
+    <div class="col-xl-7">
+      <section class="isp-card p-3 p-lg-4" aria-labelledby="hotspot-form-title">
+        <div class="d-flex justify-content-between align-items-start gap-3 mb-4">
+          <div>
+            <h2 id="hotspot-form-title" class="h5 fw-bold mb-1">Portal design</h2>
+            <p class="text-muted small mb-0">Settings are stored separately for each router.</p>
+          </div>
+          {% if portal_settings %}
+            <span class="badge text-bg-success">Saved</span>
+          {% else %}
+            <span class="badge text-bg-secondary">Not saved</span>
+          {% endif %}
+        </div>
+
+        <form method="post">
+          {% csrf_token %}
+          {% if form.non_field_errors %}
+            <div class="alert alert-danger">{{ form.non_field_errors }}</div>
+          {% endif %}
+          {% for field in form %}
+            <div class="mb-3">
+              <label class="form-label fw-semibold" for="{{ field.id_for_label }}">{{ field.label }}</label>
+              {{ field }}
+              {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+              {% for error in field.errors %}<div class="text-danger small mt-1">{{ error }}</div>{% endfor %}
+            </div>
+          {% endfor %}
+          <button type="submit" class="btn isp-primary-btn">
+            <i class="bi bi-save me-1"></i>Save hotspot settings
+          </button>
+        </form>
+
+        {% if portal_settings %}
+        <div class="d-flex flex-wrap gap-2 mt-3">
+          <a class="btn btn-outline-primary" href="{% url 'site:hotspot_login_preview' %}?router={{ portal_settings.router_id }}" target="_blank" rel="noopener">
+            <i class="bi bi-eye me-1"></i>Preview login page
+          </a>
+          <a class="btn btn-primary" href="{% url 'site:hotspot_login_download' %}?router={{ portal_settings.router_id }}">
+            <i class="bi bi-download me-1"></i>Download login.html
+          </a>
+        </div>
+        {% else %}
+        <p class="small text-muted mt-3 mb-0">Save your settings to enable the preview and download.</p>
+        {% endif %}
+      </section>
+    </div>
+
+    <div class="col-xl-5">
+      <section class="isp-card p-3 p-lg-4 h-100" aria-labelledby="hotspot-guide-title">
+        <h2 id="hotspot-guide-title" class="h5 fw-bold mb-3">MikroTik setup guide</h2>
+        <ol class="ps-3 mb-0">
+          <li class="mb-3">Save the portal design and download <code>login.html</code>.</li>
+          <li class="mb-3">In WinBox or WebFig, open <strong>Files</strong> and upload the file into the hotspot HTML directory (commonly <code>hotspot</code>).</li>
+          <li class="mb-3">Replace only <code>login.html</code>. Keep the router’s other hotspot files, including <code>md5.js</code>.</li>
+          <li class="mb-3">Check the Hotspot Server Profile’s <strong>HTML Directory</strong> points to that folder, and that its login method matches your setup.</li>
+          <li>Connect a test device and confirm both the login form and any plan information appear as expected.</li>
+        </ol>
+        <div class="alert alert-info small mt-4 mb-0">
+          The download is self-contained and uses MikroTik’s <code>$(link-login-only)</code> login variables. It does not load external CDN assets.
+        </div>
+      </section>
+    </div>
+  </div>
+
+  <section class="isp-card p-3 p-lg-4 mt-4" aria-labelledby="hotspot-profile-title">
+    <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
+      <div>
+        <h2 id="hotspot-profile-title" class="h5 fw-bold mb-1">Set the hotspot HTML directory</h2>
+        <p class="text-muted small mb-0">Replace <code>YOUR_PROFILE</code> with the profile name shown by the first command.</p>
+      </div>
+    </div>
+    <pre id="hotspot-profile-commands" class="bg-light border rounded p-3 mt-3 mb-2"><code>/ip hotspot profile print
+/ip hotspot profile set [find name="YOUR_PROFILE"] html-directory=hotspot</code></pre>
+    <button type="button" class="btn btn-outline-primary btn-sm" data-copy-command="hotspot-profile-commands" data-copy-result="hotspot-profile-copy-result">
+      <i class="bi bi-clipboard me-1"></i>Copy terminal commands
+    </button>
+    <span id="hotspot-profile-copy-result" class="small ms-2" aria-live="polite"></span>
+    <p class="text-muted small mt-2 mb-0">Use your actual folder name if it is not <code>hotspot</code>. RouterOS menus can vary slightly by version.</p>
+  </section>
+
+  <section class="isp-card p-3 p-lg-4 mt-4" aria-labelledby="walled-garden-title">
+    <div class="d-flex justify-content-between align-items-start gap-3 flex-wrap">
+      <div>
+        <h2 id="walled-garden-title" class="h5 fw-bold mb-1">Walled garden</h2>
+        <p class="text-muted small mb-0">Optional: allow unauthenticated clients to reach the ISP’s verified public domain.</p>
+      </div>
+      {% if walled_garden_domain %}
+        <span class="badge text-bg-light">{{ walled_garden_domain.domain }}</span>
+      {% endif %}
+    </div>
+    {% if walled_garden_script %}
+      <pre id="walled-garden-script" class="bg-light border rounded p-3 mt-3 mb-2"><code>{{ walled_garden_script }}</code></pre>
+      <button type="button" class="btn btn-outline-primary btn-sm" data-copy-command="walled-garden-script" data-copy-result="walled-garden-copy-result">
+        <i class="bi bi-clipboard me-1"></i>Copy commands
+      </button>
+      <span id="walled-garden-copy-result" class="small ms-2" aria-live="polite"></span>
+      <p class="text-muted small mt-3 mb-0">The generated login page has no external assets, so CDN exceptions are not needed. Add a walled-garden rule only when clients need pre-login access to this public domain (for example, an online payment or help page).</p>
+    {% else %}
+      <div class="alert alert-warning mt-3 mb-0">Add and verify a tenant domain to generate a walled-garden command. Do not copy rules for domains you do not control.</div>
+    {% endif %}
+  </section>
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+  {{ block.super }}
+  <script>
+    (function () {
+      document.querySelectorAll("[data-copy-command]").forEach(function (button) {
+        var commands = document.getElementById(button.getAttribute("data-copy-command"));
+        var result = document.getElementById(button.getAttribute("data-copy-result"));
+        if (!commands || !result) return;
+        button.addEventListener("click", function () {
+          if (!navigator.clipboard || !navigator.clipboard.writeText) {
+            result.textContent = "Copy is unavailable here; select the commands and copy them manually.";
+            return;
+          }
+          navigator.clipboard.writeText(commands.innerText.trim()).then(function () {
+            result.textContent = "Commands copied.";
+          }).catch(function () {
+            result.textContent = "Could not copy. Select the commands and copy them manually.";
+          });
+        });
+      });
+    })();
+  </script>
+{% endblock %}

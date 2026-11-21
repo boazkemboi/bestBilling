@@ -1,9 +1,11 @@
 from datetime import timedelta
+from decimal import Decimal
 
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
+from django.utils import timezone
 
-from core.models import Package
+from core.models import Customer, Package, Payment
 from tenants.models import Tenant, TenantDomain, TenantMembership
 
 HOST_A, HOST_B = "isp-a.example.com", "isp-b.example.com"
@@ -56,6 +58,219 @@ class TenantIsolationTests(TestCase):
         self.client.login(username="alice", password="pw-alice-123")
         self.assertEqual(self.client.get("/app/", HTTP_HOST=HOST_A).status_code, 200)
         self.assertEqual(self.client.get("/app/", HTTP_HOST=HOST_B).status_code, 403)
+
+    def test_dashboard_today_income_only_counts_completed_payments_for_tenant(self):
+        now = timezone.now()
+        customer_a = Customer.objects.create(
+            tenant=self.a,
+            username="income-a",
+            phone="254700000011",
+        )
+        customer_b = Customer.objects.create(
+            tenant=self.b,
+            username="income-b",
+            phone="254700000012",
+        )
+        Payment.objects.create(
+            tenant=self.a,
+            customer=customer_a,
+            amount=Decimal("12.50"),
+            status="completed",
+            completed_at=now,
+        )
+        Payment.objects.create(
+            tenant=self.a,
+            customer=customer_a,
+            amount=Decimal("4.00"),
+            status="completed",
+            completed_at=now - timedelta(days=1),
+        )
+        Payment.objects.create(
+            tenant=self.a,
+            customer=customer_a,
+            amount=Decimal("25.00"),
+            status="pending",
+            completed_at=now,
+        )
+        Payment.objects.create(
+            tenant=self.b,
+            customer=customer_b,
+            amount=Decimal("100.00"),
+            status="completed",
+            completed_at=now,
+        )
+
+        self.client.login(username="alice", password="pw-alice-123")
+        response = self.client.get("/app/", HTTP_HOST=HOST_A)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["today_revenue"], Decimal("12.50"))
+        self.assertContains(response, "Income today")
+        self.assertContains(response, "KES 12.50")
+        self.assertContains(response, "MikroTik Online PPPoE Users")
+
+    def test_daily_report_is_tenant_scoped_and_uses_completed_payments(self):
+        now = timezone.now()
+        customer_a = Customer.objects.create(
+            tenant=self.a,
+            username="report-a",
+            phone="254700000021",
+        )
+        customer_b = Customer.objects.create(
+            tenant=self.b,
+            username="report-b",
+            phone="254700000022",
+        )
+        Payment.objects.create(
+            tenant=self.a,
+            customer=customer_a,
+            amount=Decimal("18.00"),
+            status="completed",
+            completed_at=now,
+        )
+        Payment.objects.create(
+            tenant=self.a,
+            customer=customer_a,
+            amount=Decimal("30.00"),
+            status="pending",
+            completed_at=now,
+        )
+        Payment.objects.create(
+            tenant=self.b,
+            customer=customer_b,
+            amount=Decimal("99.00"),
+            status="completed",
+            completed_at=now,
+        )
+
+        self.client.login(username="alice", password="pw-alice-123")
+        response = self.client.get(
+            "/app/reports/daily/",
+            {"report_date": timezone.localdate().isoformat()},
+            HTTP_HOST=HOST_A,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["payment_count"], 1)
+        self.assertEqual(response.context["revenue"], Decimal("18.00"))
+        self.assertContains(response, "report-a")
+        self.assertNotContains(response, "report-b")
+
+    def test_payment_list_can_filter_m_pesa_transactions(self):
+        customer = Customer.objects.create(
+            tenant=self.a,
+            username="method-filter",
+            phone="254700000031",
+        )
+        Payment.objects.create(
+            tenant=self.a,
+            customer=customer,
+            amount=Decimal("18.00"),
+            payment_method="mpesa",
+            payment_reference="MPESA-1",
+        )
+        Payment.objects.create(
+            tenant=self.a,
+            customer=customer,
+            amount=Decimal("20.00"),
+            payment_method="cash",
+            payment_reference="CASH-1",
+        )
+
+        self.client.login(username="alice", password="pw-alice-123")
+        response = self.client.get(
+            "/app/payments/",
+            {"method": "mpesa"},
+            HTTP_HOST=HOST_A,
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.context["total_payments"], 1)
+        self.assertContains(response, "MPESA-1")
+        self.assertNotContains(response, "CASH-1")
+
+    def test_sms_preview_link_redirects_to_tenant_messaging_settings(self):
+        self.client.login(username="alice", password="pw-alice-123")
+        response = self.client.get(
+            "/app/preview/sms-portal/",
+            HTTP_HOST=HOST_A,
+        )
+
+        self.assertRedirects(
+            response,
+            "/app/settings/messaging/",
+            fetch_redirect_response=False,
+        )
+        self.assertEqual(
+            self.client.post("/app/preview/sms-portal/", HTTP_HOST=HOST_A).status_code,
+            405,
+        )
+
+    def test_implemented_feature_previews_redirect_to_tenant_pages(self):
+        self.client.login(username="alice", password="pw-alice-123")
+        for feature, expected_path in (
+            ("sms-portal", "/app/settings/messaging/"),
+            ("wireless-settings", "/app/network/wireless/"),
+            ("backup-restore", "/app/system/backup/"),
+            ("system-logs", "/app/system/logs/"),
+        ):
+            with self.subTest(feature=feature):
+                response = self.client.get(
+                    f"/app/preview/{feature}/",
+                    HTTP_HOST=HOST_A,
+                )
+                self.assertRedirects(
+                    response,
+                    expected_path,
+                    fetch_redirect_response=False,
+                )
+
+    def test_period_and_activation_reports_render(self):
+        self.client.login(username="alice", password="pw-alice-123")
+        for path in ("/app/reports/period/", "/app/reports/activations/"):
+            with self.subTest(path=path):
+                response = self.client.get(path, HTTP_HOST=HOST_A)
+                self.assertEqual(response.status_code, 200)
+
+    def test_expiring_customer_report_is_tenant_scoped(self):
+        soon = timezone.now() + timedelta(days=2)
+        customer_a = Customer.objects.create(
+            tenant=self.a,
+            username="expiring-a",
+            phone="254700000041",
+            is_active=True,
+            expiry_date=soon,
+        )
+        customer_b = Customer.objects.create(
+            tenant=self.b,
+            username="expiring-b",
+            phone="254700000042",
+            is_active=True,
+            expiry_date=soon,
+        )
+        expired_customer = Customer.objects.create(
+            tenant=self.a,
+            username="already-expired",
+            phone="254700000043",
+            is_active=True,
+            expiry_date=timezone.now() - timedelta(days=1),
+        )
+        later_customer = Customer.objects.create(
+            tenant=self.a,
+            username="expiring-later",
+            phone="254700000044",
+            is_active=True,
+            expiry_date=timezone.now() + timedelta(days=7),
+        )
+
+        self.client.login(username="alice", password="pw-alice-123")
+        response = self.client.get("/app/reports/overdue/", HTTP_HOST=HOST_A)
+
+        self.assertEqual(response.status_code, 200)
+        self.assertContains(response, customer_a.username)
+        self.assertNotContains(response, customer_b.username)
+        self.assertNotContains(response, expired_customer.username)
+        self.assertNotContains(response, later_customer.username)
 
     def test_suspended_tenant_blocks_dashboard(self):
         Tenant.objects.filter(pk=self.a.pk).update(status="suspended")

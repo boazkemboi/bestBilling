@@ -1,0 +1,58 @@
+{% extends "tenant_app/base_app.html" %}
+
+{% block title %}Custom customer fields | {{ tenant.name }}{% endblock %}
+
+{% block app_content %}
+<div class="isp-page-heading">
+  <div><h1>Custom customer fields</h1><p>{{ page_subtitle }}</p></div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-5">
+    <section class="isp-card p-3 p-lg-4">
+      <h2 class="h5 fw-bold mb-3">Add a field</h2>
+      <form method="post" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        {% for field in form %}
+        <div class="mb-3">
+          <label for="{{ field.id_for_label }}" class="form-label fw-semibold">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+        {% endfor %}
+        <button class="btn btn-primary" type="submit">Add custom field</button>
+      </form>
+    </section>
+  </div>
+  <div class="col-lg-7">
+    <div class="isp-card">
+      <div class="table-responsive">
+        <table class="table table-hover align-middle mb-0">
+          <thead class="table-light"><tr><th class="ps-3">Field</th><th>Type</th><th>Required</th><th>Status</th><th></th></tr></thead>
+          <tbody>
+            {% for field in custom_fields %}
+            <tr>
+              <td class="ps-3 fw-semibold">{{ field.label }}{% if field.field_type == "choice" %}<div class="small text-muted">{{ field.options|join:", " }}</div>{% endif %}</td>
+              <td>{{ field.get_field_type_display }}</td>
+              <td>{% if field.is_required %}Yes{% else %}No{% endif %}</td>
+              <td>{% if field.is_active %}<span class="badge text-bg-success">Active</span>{% else %}<span class="badge text-bg-secondary">Inactive</span>{% endif %}</td>
+              <td>
+                <form method="post" action="{% url 'site:customer_field_toggle' field.pk %}">
+                  {% csrf_token %}
+                  <button class="btn btn-sm btn-outline-secondary" type="submit">{% if field.is_active %}Disable{% else %}Enable{% endif %}</button>
+                </form>
+              </td>
+            </tr>
+            {% empty %}
+            <tr><td colspan="5" class="text-center text-muted py-5">No custom fields defined for this ISP.</td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+    <div class="alert alert-info mt-3 small" role="note">Disabling a field hides it from future forms but retains existing customer values.</div>
+  </div>
+</div>
+{% endblock %}

@@ -4,6 +4,7 @@ from django.db.models import Q
 from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_http_methods, require_POST
 
+from .audit_services import record_audit_event
 from .forms_packages import PackageForm
 from .models import Package
 from .permissions import tenant_member_required
@@ -65,6 +66,14 @@ def package_create(request):
 
     if request.method == "POST" and form.is_valid():
         package = form.save()
+        record_audit_event(
+            tenant=request.tenant,
+            actor=request.user,
+            action="package.created",
+            object_type="Package",
+            object_id=package.pk,
+            summary=f"Package '{package.name}' was created.",
+        )
         messages.success(
             request,
             f"Package '{package.name}' was created successfully.",
@@ -97,6 +106,14 @@ def package_edit(request, package_id):
 
     if request.method == "POST" and form.is_valid():
         form.save()
+        record_audit_event(
+            tenant=request.tenant,
+            actor=request.user,
+            action="package.updated",
+            object_type="Package",
+            object_id=package.pk,
+            summary=f"Package '{package.name}' was updated.",
+        )
         messages.success(
             request,
             f"Package '{package.name}' was updated successfully.",
@@ -124,6 +141,14 @@ def package_toggle_status(request, package_id):
 
     package.is_active = not package.is_active
     package.save(update_fields=["is_active"])
+    record_audit_event(
+        tenant=request.tenant,
+        actor=request.user,
+        action="package.activated" if package.is_active else "package.deactivated",
+        object_type="Package",
+        object_id=package.pk,
+        summary=f"Package '{package.name}' was {'activated' if package.is_active else 'deactivated'}.",
+    )
 
     if package.is_active:
         messages.success(

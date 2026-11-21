@@ -1,216 +1,401 @@
 {% extends "base/base_site.html" %}
-
 {% block title %}Dashboard | {{ tenant.name }}{% endblock %}
-
+{% block navbar %}{% endblock %}
+{% block footer %}{% endblock %}
+{% block extra_css %}
+<style>
+  .isp-app {
+    --isp-ink: #202c3b;
+    --isp-muted: #788493;
+    --isp-line: #e8edf2;
+    --isp-canvas: #f5f7fa;
+    --isp-primary: var(--ba-primary, #71c6dd);
+    --isp-sidebar: #202b3a;
+    min-height: 100vh;
+    color: var(--isp-ink);
+    background: var(--isp-canvas);
+    font-size: .9rem;
+  }
+  .isp-layout { display: flex; min-height: 100vh; }
+  .isp-sidebar {
+    position: sticky;
+    top: 0;
+    z-index: 1040;
+    display: flex;
+    width: 258px;
+    height: 100vh;
+    flex: 0 0 258px;
+    flex-direction: column;
+    padding: 1.3rem .9rem;
+    overflow-y: auto;
+    color: #d3dae4;
+    background: var(--isp-sidebar);
+  }
+  .isp-brand {
+    display: flex;
+    align-items: center;
+    gap: .75rem;
+    min-height: 50px;
+    padding: 0 .65rem 1rem;
+    color: #fff;
+    font-size: 1rem;
+    font-weight: 800;
+    overflow-wrap: anywhere;
+  }
+  .isp-brand-mark {
+    display: grid;
+    width: 38px;
+    height: 38px;
+    flex: 0 0 38px;
+    place-items: center;
+    border-radius: 11px;
+    color: #1d2b39;
+    background: var(--isp-primary);
+    font-size: 1.2rem;
+  }
+  .isp-nav-label {
+    padding: 1rem .75rem .4rem;
+    color: #8491a1;
+    font-size: .67rem;
+    font-weight: 800;
+    letter-spacing: .12em;
+    text-transform: uppercase;
+  }
+  .isp-nav { display: grid; gap: .2rem; }
+  .isp-nav-link, .isp-nav-placeholder {
+    display: flex;
+    min-height: 40px;
+    align-items: center;
+    gap: .7rem;
+    padding: .55rem .75rem;
+    border-radius: 9px;
+    color: #c6cfda;
+    font-size: .82rem;
+    font-weight: 600;
+    text-decoration: none;
+  }
+  .isp-nav-link i, .isp-nav-placeholder i { width: 19px; color: #9eacbd; font-size: 1rem; text-align: center; }
+  .isp-nav-link:hover { color: #fff; background: rgba(255,255,255,.07); }
+  .isp-nav-link.is-active { color: #fff; background: #344356; box-shadow: inset 3px 0 var(--isp-primary); }
+  .isp-nav-link.is-active i { color: var(--isp-primary); }
+  .isp-nav-link small { margin-left: auto; color: #8491a1; font-size: .62rem; }
+  .isp-nav-placeholder { color: #8c98a7; }
+  .isp-nav-placeholder small { margin-left: auto; color: #8491a1; font-size: .62rem; }
+  .isp-sidebar-footer { margin-top: auto; padding: 1rem .75rem 0; border-top: 1px solid rgba(255,255,255,.1); color: #9eacbd; font-size: .75rem; }
+  .isp-sidebar-footer strong { display: block; margin-bottom: .2rem; color: #fff; }
+  .isp-main { min-width: 0; flex: 1; }
+  .isp-topbar {
+    position: sticky;
+    top: 0;
+    z-index: 1020;
+    display: flex;
+    min-height: 74px;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: .75rem clamp(1rem, 3vw, 2rem);
+    border-bottom: 1px solid var(--isp-line);
+    background: rgba(255,255,255,.96);
+    backdrop-filter: blur(12px);
+  }
+  .isp-topbar-left, .isp-topbar-right { display: flex; align-items: center; gap: .8rem; }
+  .isp-topbar-title { margin: 0; color: var(--isp-ink); font-size: 1rem; font-weight: 750; }
+  .isp-topbar-subtitle { margin: .15rem 0 0; color: var(--isp-muted); font-size: .76rem; }
+  .isp-search { display: flex; width: min(300px, 30vw); align-items: center; gap: .55rem; padding: .55rem .75rem; border: 1px solid var(--isp-line); border-radius: 9px; color: var(--isp-muted); background: #f8fafc; font-size: .8rem; }
+  .isp-search span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .isp-user { display: flex; align-items: center; gap: .6rem; padding-left: .85rem; border-left: 1px solid var(--isp-line); }
+  .isp-user-avatar { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 50%; color: #17627b; background: #e2f5fa; font-weight: 800; }
+  .isp-user-name { color: var(--isp-ink); font-size: .78rem; font-weight: 700; }
+  .isp-user-role { color: var(--isp-muted); font-size: .68rem; }
+  .isp-menu-toggle { display: none; }
+  .isp-content { max-width: 1700px; padding: 1.6rem clamp(1rem, 3vw, 2rem) 2.5rem; margin: auto; }
+  .isp-page-heading { display: flex; align-items: flex-end; justify-content: space-between; gap: 1rem; margin-bottom: 1.35rem; }
+  .isp-page-heading h1 { margin: 0 0 .35rem; color: var(--isp-ink); font-size: clamp(1.35rem, 2vw, 1.75rem); font-weight: 800; letter-spacing: -.035em; }
+  .isp-page-heading p { margin: 0; color: var(--isp-muted); font-size: .84rem; }
+  .isp-date-label { display: inline-flex; align-items: center; gap: .5rem; padding: .55rem .75rem; border: 1px solid var(--isp-line); border-radius: 9px; color: #536171; background: #fff; font-size: .76rem; white-space: nowrap; }
+  .isp-section-title { display: flex; align-items: center; justify-content: space-between; gap: .75rem; margin: 1.55rem 0 .8rem; }
+  .isp-section-title h2 { margin: 0; color: var(--isp-ink); font-size: .98rem; font-weight: 800; }
+  .isp-section-title p { margin: .2rem 0 0; color: var(--isp-muted); font-size: .76rem; }
+  .isp-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .9rem; }
+  .isp-card { min-width: 0; border: 1px solid var(--isp-line); border-radius: 12px; background: #fff; box-shadow: 0 3px 12px rgba(37,52,70,.035); }
+  .isp-stat { min-height: 130px; padding: 1rem 1.05rem; }
+  .isp-stat-top { display: flex; align-items: flex-start; justify-content: space-between; gap: .5rem; }
+  .isp-stat-label { color: #758293; font-size: .76rem; font-weight: 650; }
+  .isp-stat-icon { display: grid; width: 37px; height: 37px; flex: 0 0 37px; place-items: center; border-radius: 10px; font-size: 1rem; }
+  .isp-stat-value { margin-top: .55rem; color: var(--isp-ink); font-size: 1.55rem; font-weight: 800; letter-spacing: -.04em; line-height: 1.15; }
+  .isp-stat-note { margin-top: .3rem; color: #97a1ae; font-size: .68rem; }
+  .isp-tone-blue { color: #3974c6; background: #eaf2ff; }
+  .isp-tone-green { color: #27865b; background: #e6f7ee; }
+  .isp-tone-cyan { color: #2586a4; background: #e4f6fb; }
+  .isp-tone-orange { color: #bf7a20; background: #fff4e3; }
+  .isp-tone-purple { color: #7757c4; background: #f0ebff; }
+  .isp-tone-red { color: #c45a62; background: #fff0f0; }
+  .isp-status { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .55rem; border-radius: 999px; color: #8a6a2c; background: #fff7e6; font-size: .66rem; font-weight: 700; white-space: nowrap; }
+  .isp-status::before { width: 6px; height: 6px; border-radius: 50%; background: currentColor; content: ""; }
+  .isp-chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .9rem; }
+  .isp-panel { padding: 1.05rem 1.15rem; }
+  .isp-panel-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: .75rem; }
+  .isp-panel-heading h3 { margin: 0; color: var(--isp-ink); font-size: .87rem; font-weight: 800; }
+  .isp-panel-heading p { margin: .25rem 0 0; color: var(--isp-muted); font-size: .72rem; }
+  .isp-chart-placeholder { display: grid; min-height: 170px; place-items: center; margin-top: .9rem; border: 1px dashed #dce4ec; border-radius: 9px; color: #8a96a5; background: repeating-linear-gradient(to bottom, transparent 0, transparent 45px, #f1f4f7 46px, transparent 47px); text-align: center; }
+  .isp-chart-placeholder i { display: block; margin-bottom: .4rem; color: #a7b3c0; font-size: 1.4rem; }
+  .isp-chart-placeholder strong { display: block; color: #667486; font-size: .77rem; }
+  .isp-chart-placeholder span { display: block; margin-top: .2rem; font-size: .68rem; }
+  .isp-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem; }
+  .isp-toolbar .btn { min-height: 37px; border-radius: 8px; font-size: .74rem; font-weight: 700; }
+  .isp-primary-btn { border-color: #3a9cbb; color: #fff; background: #3a9cbb; }
+  .isp-primary-btn:hover { border-color: #2f89a6; color: #fff; background: #2f89a6; }
+  .isp-table-wrap { margin-top: 1rem; overflow-x: auto; }
+  .isp-table { min-width: 720px; margin: 0; font-size: .75rem; }
+  .isp-table thead th { padding: .75rem .7rem; border-bottom: 1px solid var(--isp-line); color: #8792a0; background: #f9fafc; font-size: .64rem; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; white-space: nowrap; }
+  .isp-table tbody td { padding: .75rem .7rem; border-color: #eef1f4; color: #5e6a79; vertical-align: middle; }
+  .isp-empty { padding: 2rem 1rem !important; color: #7c8998 !important; text-align: center; }
+  .isp-empty i { display: block; margin-bottom: .45rem; color: #a9b5c2; font-size: 1.45rem; }
+  .isp-mobile-shade { display: none; }
+  @media (max-width: 1199.98px) { .isp-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 767.98px) {
+    .isp-sidebar { position: fixed; left: 0; transform: translateX(-100%); transition: transform .2s ease; }
+    .isp-sidebar.is-open { transform: translateX(0); }
+    .isp-mobile-shade.is-open { position: fixed; inset: 0; z-index: 1030; display: block; background: rgba(14,23,34,.48); }
+    .isp-menu-toggle { display: inline-grid; width: 38px; height: 38px; place-items: center; border: 1px solid var(--isp-line); border-radius: 9px; color: #405064; background: #fff; }
+    .isp-search, .isp-user-copy { display: none; }
+    .isp-topbar { min-height: 65px; }
+    .isp-content { padding-top: 1.2rem; }
+    .isp-chart-grid { grid-template-columns: 1fr; }
+    .isp-page-heading { align-items: flex-start; flex-direction: column; }
+  }
+  @media (max-width: 479.98px) {
+    .isp-grid { gap: .6rem; }
+    .isp-stat { min-height: 122px; padding: .8rem; }
+    .isp-stat-label { font-size: .7rem; }
+    .isp-stat-icon { width: 32px; height: 32px; flex-basis: 32px; }
+    .isp-stat-value { font-size: 1.35rem; }
+  }
+</style>
+{% endblock %}
 {% block content %}
-<section class="py-4 py-lg-5">
-  <div class="container">
+<div class="isp-app">
+  <div class="isp-layout">
+    {% include "tenant_app/partials/sidebar.html" %}
 
-    <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mb-4">
-      <div>
-        <span class="text-muted small">ISP MANAGEMENT</span>
-        <h1 class="h3 fw-bold mb-1">{{ tenant.name }}</h1>
-        <p class="text-muted mb-0">
-          Welcome, {{ request.user.get_username }}.
-          {{ membership.get_role_display }}
-        </p>
-      </div>
-
-      <div class="d-flex gap-2 flex-wrap">
-        <a href="{% url 'site:customer_list' %}" class="btn btn-primary">
-          <i class="bi bi-people me-1"></i> Manage customers
-        </a>
-        <a href="{% url 'site:package_list' %}" class="btn btn-outline-primary">
-          <i class="bi bi-box-seam me-1"></i> Manage packages
-        </a>
-        {% if membership.role == "owner" or membership.role == "admin" %}
-        <a href="{% url 'routers:list' %}" class="btn btn-outline-primary"><i class="bi bi-router me-1"></i> Routers</a>
-        {% endif %}
-        <a href="{% url 'sync:monitor' %}" class="btn btn-outline-primary"><i class="bi bi-arrow-repeat me-1"></i> Router sync</a>
-        {% if membership.role == "owner" or membership.role == "admin" %}
-        <a href="{% url 'team:list' %}" class="btn btn-outline-primary"><i class="bi bi-people-fill me-1"></i> Team</a>
-        <a href="{% url 'export:customers' %}" class="btn btn-outline-primary"><i class="bi bi-download me-1"></i> Customers CSV</a>
-        {% endif %}
-        {% if membership.role == "owner" or membership.role == "admin" or membership.role == "finance" %}
-        <a href="{% url 'export:payments' %}" class="btn btn-outline-primary"><i class="bi bi-download me-1"></i> Payments CSV</a>
-        {% endif %}
-        <form method="post" action="{% url 'site:logout' %}">
-        {% csrf_token %}
-        <button class="btn btn-outline-secondary" type="submit">
-          <i class="bi bi-box-arrow-right me-1"></i> Sign out
-        </button>
-        </form>
-      </div>
-    </div>
-
-    <div class="row g-3 mb-4">
-
-      <div class="col-6 col-lg-3">
-        <div class="card border-0 shadow-sm h-100">
-          <div class="card-body">
-            <div class="text-muted small">Total customers</div>
-            <div class="fs-2 fw-bold">{{ customer_count }}</div>
-            <div class="small text-muted">All registered subscribers</div>
+    <main class="isp-main">
+      <header class="isp-topbar">
+        <div class="isp-topbar-left">
+          <button class="isp-menu-toggle" type="button" aria-label="Open navigation" aria-expanded="false" aria-controls="isp-sidebar" data-dashboard-sidebar-toggle>
+            <i class="bi bi-list"></i>
+          </button>
+          <div>
+            <p class="isp-topbar-title">ISP Management</p>
+            <p class="isp-topbar-subtitle">Manage your customers and services</p>
           </div>
         </div>
-      </div>
-
-      <div class="col-6 col-lg-3">
-        <div class="card border-0 shadow-sm h-100">
-          <div class="card-body">
-            <div class="text-muted small">Active customers</div>
-            <div class="fs-2 fw-bold text-success">{{ active_count }}</div>
-            <div class="small text-muted">Currently marked active</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-6 col-lg-3">
-        <div class="card border-0 shadow-sm h-100">
-          <div class="card-body">
-            <div class="text-muted small">Inactive customers</div>
-            <div class="fs-2 fw-bold text-secondary">{{ inactive_count }}</div>
-            <div class="small text-muted">Currently marked inactive</div>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-6 col-lg-3">
-        <div class="card border-0 shadow-sm h-100">
-          <div class="card-body">
-            <div class="text-muted small">Active packages</div>
-            <div class="fs-2 fw-bold">{{ package_count }}</div>
-            <div class="small text-muted">Available service packages</div>
-          </div>
-        </div>
-      </div>
-
-    </div>
-
-    <div class="row g-3 mb-4">
-
-      <div class="col-md-4">
-        <div class="card border-0 shadow-sm h-100">
-          <div class="card-body">
-            <div class="d-flex align-items-center gap-3">
-              <div class="rounded-3 bg-primary-subtle p-3">
-                <i class="bi bi-wifi fs-4 text-primary"></i>
-              </div>
-              <div>
-                <div class="text-muted small">Hotspot customers</div>
-                <div class="fs-4 fw-bold">{{ hotspot_count }}</div>
-              </div>
+        <div class="isp-topbar-right">
+          <div class="isp-search" aria-label="Search is not available yet"><i class="bi bi-search"></i><span>Search dashboard (coming soon)</span></div>
+          <div class="isp-user">
+            <span class="isp-user-avatar" aria-hidden="true">{{ tenant.name|first|upper }}</span>
+            <div class="isp-user-copy">
+              <div class="isp-user-name">{{ request.user.get_username }}</div>
+              <div class="isp-user-role">{{ membership.get_role_display }}</div>
             </div>
           </div>
+          <form method="post" action="{% url 'site:logout' %}">
+            {% csrf_token %}
+            <button class="btn btn-sm btn-outline-secondary" type="submit" aria-label="Sign out"><i class="bi bi-box-arrow-right"></i></button>
+          </form>
         </div>
-      </div>
+      </header>
 
-      <div class="col-md-4">
-        <div class="card border-0 shadow-sm h-100">
-          <div class="card-body">
-            <div class="d-flex align-items-center gap-3">
-              <div class="rounded-3 bg-success-subtle p-3">
-                <i class="bi bi-router fs-4 text-success"></i>
-              </div>
-              <div>
-                <div class="text-muted small">PPPoE customers</div>
-                <div class="fs-4 fw-bold">{{ pppoe_count }}</div>
+      <div class="isp-content">
+        <section id="overview" aria-labelledby="dashboard-title">
+          <div class="isp-page-heading">
+            <div><h1 id="dashboard-title">Dashboard</h1><p>Here’s an overview of your ISP business.</p></div>
+            <div class="isp-date-label"><i class="bi bi-calendar3"></i>Live overview</div>
+          </div>
+
+          <div class="isp-section-title"><div><h2>Business overview</h2><p>Income and customer totals</p></div></div>
+          <div class="isp-grid">
+            <article class="isp-card isp-stat">
+              <div class="isp-stat-top"><span class="isp-stat-label">Income today</span><span class="isp-stat-icon isp-tone-blue"><i class="bi bi-calendar-day"></i></span></div>
+              <div class="isp-stat-value">{{ tenant.currency }} {{ today_revenue|floatformat:2 }}</div><div class="isp-stat-note">Completed payments today</div>
+            </article>
+            <article class="isp-card isp-stat">
+              <div class="isp-stat-top"><span class="isp-stat-label">Income this month</span><span class="isp-stat-icon isp-tone-green"><i class="bi bi-calendar2-check"></i></span></div>
+              <div class="isp-stat-value">{{ tenant.currency }} {{ month_revenue|floatformat:2 }}</div><div class="isp-stat-note">Completed payments this month</div>
+            </article>
+            <article class="isp-card isp-stat">
+              <div class="isp-stat-top"><span class="isp-stat-label">Active customers</span><span class="isp-stat-icon isp-tone-cyan"><i class="bi bi-person-check"></i></span></div>
+              <div class="isp-stat-value">{{ active_count }}</div><div class="isp-stat-note">Currently marked active</div>
+            </article>
+            <article class="isp-card isp-stat">
+              <div class="isp-stat-top"><span class="isp-stat-label">Total customers</span><span class="isp-stat-icon isp-tone-orange"><i class="bi bi-people"></i></span></div>
+              <div class="isp-stat-value">{{ customer_count }}</div><div class="isp-stat-note">All registered subscribers</div>
+            </article>
+          </div>
+
+          <div class="isp-section-title"><div><h2>Customer &amp; service mix</h2><p>Additional ISP account totals</p></div></div>
+          <div class="isp-grid">
+            <article class="isp-card isp-stat">
+              <div class="isp-stat-top"><span class="isp-stat-label">Inactive customers</span><span class="isp-stat-icon isp-tone-orange"><i class="bi bi-person-dash"></i></span></div>
+              <div class="isp-stat-value">{{ inactive_count }}</div><div class="isp-stat-note">Currently marked inactive</div>
+            </article>
+            <article class="isp-card isp-stat">
+              <div class="isp-stat-top"><span class="isp-stat-label">Active packages</span><span class="isp-stat-icon isp-tone-cyan"><i class="bi bi-box-seam"></i></span></div>
+              <div class="isp-stat-value">{{ package_count }}</div><div class="isp-stat-note">Available service packages</div>
+            </article>
+            <article class="isp-card isp-stat">
+              <div class="isp-stat-top"><span class="isp-stat-label">Hotspot customers</span><span class="isp-stat-icon isp-tone-green"><i class="bi bi-wifi"></i></span></div>
+              <div class="isp-stat-value">{{ hotspot_count }}</div><div class="isp-stat-note">Registered hotspot accounts</div>
+            </article>
+            <article class="isp-card isp-stat">
+              <div class="isp-stat-top"><span class="isp-stat-label">PPPoE customers</span><span class="isp-stat-icon isp-tone-purple"><i class="bi bi-router"></i></span></div>
+              <div class="isp-stat-value">{{ pppoe_count }}</div><div class="isp-stat-note">Registered PPPoE accounts</div>
+            </article>
+          </div>
+
+          <div class="isp-section-title">
+            <div><h2>Network overview</h2><p>Live connection and expiry metrics</p></div>
+            <span class="isp-status">Some data pending</span>
+          </div>
+          <div class="isp-grid">
+            <article class="isp-card isp-stat">
+              <div class="isp-stat-top"><span class="isp-stat-label">Online Hotspot Users</span><span class="isp-stat-icon isp-tone-green"><i class="bi bi-wifi"></i></span></div>
+              <div class="isp-stat-value">—</div><div class="isp-stat-note">Live router data unavailable</div>
+            </article>
+            <article class="isp-card isp-stat">
+              <div class="isp-stat-top"><span class="isp-stat-label">Static clients</span><span class="isp-stat-icon isp-tone-red"><i class="bi bi-diagram-3"></i></span></div>
+              <div class="isp-stat-value">—</div><div class="isp-stat-note">Static IP records are not available yet</div>
+            </article>
+            <article class="isp-card isp-stat">
+              <div class="isp-stat-top"><span class="isp-stat-label">Online PPPoE Users</span><span class="isp-stat-icon isp-tone-purple"><i class="bi bi-router"></i></span></div>
+              <div class="isp-stat-value">—</div><div class="isp-stat-note">Live router data unavailable</div>
+            </article>
+            <article class="isp-card isp-stat">
+              <div class="isp-stat-top"><span class="isp-stat-label">Total Online Users</span><span class="isp-stat-icon isp-tone-blue"><i class="bi bi-broadcast"></i></span></div>
+              <div class="isp-stat-value">—</div><div class="isp-stat-note">Live router data unavailable</div>
+            </article>
+          </div>
+
+          <div class="isp-section-title"><div><h2>MikroTik online users</h2><p>Live router session counts</p></div><span class="isp-status">Backend pending</span></div>
+          <div class="isp-grid">
+            <article class="isp-card isp-stat">
+              <div class="isp-stat-top"><span class="isp-stat-label">MikroTik Online Users</span><span class="isp-stat-icon isp-tone-blue"><i class="bi bi-globe"></i></span></div>
+              <div class="isp-stat-value">—</div><div class="isp-stat-note">Live router data unavailable</div>
+            </article>
+            <article class="isp-card isp-stat">
+              <div class="isp-stat-top"><span class="isp-stat-label">MikroTik Online Hotspot Users</span><span class="isp-stat-icon isp-tone-green"><i class="bi bi-wifi"></i></span></div>
+              <div class="isp-stat-value">—</div><div class="isp-stat-note">Live router data unavailable</div>
+            </article>
+            <article class="isp-card isp-stat">
+              <div class="isp-stat-top"><span class="isp-stat-label">MikroTik Online PPPoE Users</span><span class="isp-stat-icon isp-tone-purple"><i class="bi bi-router"></i></span></div>
+              <div class="isp-stat-value">—</div><div class="isp-stat-note">Live router data unavailable</div>
+            </article>
+            <article class="isp-card isp-stat">
+              <div class="isp-stat-top"><span class="isp-stat-label">Router sync</span><span class="isp-stat-icon isp-tone-cyan"><i class="bi bi-arrow-repeat"></i></span></div>
+              <div class="isp-stat-value">—</div><div class="isp-stat-note"><a href="{% url 'sync:monitor' %}">View sync monitor</a></div>
+            </article>
+          </div>
+
+          <div class="isp-section-title"><div><h2>Performance</h2><p>Customer activity and payments over time</p></div></div>
+          <div class="isp-chart-grid">
+            <article class="isp-card isp-panel">
+              <div class="isp-panel-heading"><div><h3>Daily active customers</h3><p>Activity trend</p></div><span class="isp-status">Data pending</span></div>
+              <div class="isp-chart-placeholder"><div><i class="bi bi-graph-up"></i><strong>Customer activity chart</strong><span>Trend data will appear when reporting is connected.</span></div></div>
+            </article>
+            <article class="isp-card isp-panel">
+              <div class="isp-panel-heading"><div><h3>Daily sales</h3><p>Revenue trend</p></div><span class="isp-status">Data pending</span></div>
+              <div class="isp-chart-placeholder"><div><i class="bi bi-bar-chart-line"></i><strong>Sales chart</strong><span>Daily payment history is not available yet.</span></div></div>
+            </article>
+          </div>
+
+          <div class="isp-chart-grid mt-3">
+            <article class="isp-card isp-panel">
+              <div class="isp-panel-heading"><div><h3>Total Monthly Sales</h3><p>Monthly revenue trend</p></div><span class="isp-status">Data pending</span></div>
+              <div class="isp-chart-placeholder"><div><i class="bi bi-cash-stack"></i><strong>Monthly sales chart</strong><span>Payment history chart data is not available yet.</span></div></div>
+            </article>
+            <article class="isp-card isp-panel">
+              <div class="isp-panel-heading"><div><h3>Monthly Registered Customers</h3><p>Customer registration trend</p></div><span class="isp-status">Data pending</span></div>
+              <div class="isp-chart-placeholder"><div><i class="bi bi-person-plus"></i><strong>Registration chart</strong><span>Monthly registration history is not available yet.</span></div></div>
+            </article>
+          </div>
+
+          <section class="isp-card isp-panel mt-3" aria-labelledby="customer-tools-title">
+            <div class="isp-panel-heading">
+              <div><h3 id="customer-tools-title">Customer management</h3><p>Browse, add, and export your ISP customers</p></div>
+              <div class="isp-toolbar">
+                {% if membership.role == "owner" or membership.role == "admin" or membership.role == "support" %}
+                  <a class="btn btn-outline-secondary" href="{% url 'export:customers' %}"><i class="bi bi-download me-1"></i>Export</a>
+                {% endif %}
+                <a class="btn isp-primary-btn" href="{% url 'site:customer_create' %}"><i class="bi bi-plus-lg me-1"></i>Add customer</a>
               </div>
             </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="col-md-4">
-        <div class="card border-0 shadow-sm h-100">
-          <div class="card-body">
-            <div class="d-flex align-items-center gap-3">
-              <div class="rounded-3 bg-warning-subtle p-3">
-                <i class="bi bi-cash-stack fs-4 text-warning"></i>
-              </div>
-              <div>
-                <div class="text-muted small">Revenue this month</div>
-                <div class="fs-4 fw-bold">
-                  {{ tenant.currency }} {{ month_revenue|floatformat:2 }}
-                </div>
-                <div class="small text-muted">Completed payments</div>
-              </div>
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-3 mt-4">
+              <div><strong>{{ customer_count }}</strong> customer{{ customer_count|pluralize }} in your account</div>
+              <a class="btn btn-sm btn-outline-primary" href="{% url 'site:customer_list' %}">Open customer directory <i class="bi bi-arrow-right ms-1"></i></a>
             </div>
-          </div>
-        </div>
+            <p class="text-muted small mt-3 mb-0">Use the customer directory to search, filter, view, and manage customer records.</p>
+          </section>
+
+          <section class="isp-card isp-panel mt-3" aria-labelledby="recent-payments-title">
+            <div class="isp-panel-heading">
+              <div><h3 id="recent-payments-title">Recent payments</h3><p>Latest transactions recorded for this ISP</p></div>
+              <a class="btn btn-sm btn-outline-primary" href="{% url 'site:payment_list' %}">View all payments</a>
+            </div>
+            {% if recent_payments %}
+              <div class="isp-table-wrap">
+                <table class="table isp-table">
+                  <thead><tr><th>Customer</th><th>Amount</th><th>Reference</th><th>Status</th><th>Date</th></tr></thead>
+                  <tbody>
+                    {% for payment in recent_payments %}
+                      <tr>
+                        <td><strong>{{ payment.customer.name|default:payment.customer.username }}</strong><br><span class="text-muted">{{ payment.customer.phone }}</span></td>
+                        <td>{{ tenant.currency }} {{ payment.amount|floatformat:2 }}</td>
+                        <td>{{ payment.payment_reference|default:payment.mpesa_code|default:"—" }}</td>
+                        <td>
+                          {% if payment.status == "completed" %}<span class="badge text-bg-success">Completed</span>
+                          {% elif payment.status == "pending" %}<span class="badge text-bg-warning">Pending</span>
+                          {% else %}<span class="badge text-bg-danger">Failed</span>{% endif %}
+                        </td>
+                        <td>{{ payment.created_at|date:"d M Y, H:i" }}</td>
+                      </tr>
+                    {% endfor %}
+                  </tbody>
+                </table>
+              </div>
+            {% else %}
+              <div class="isp-chart-placeholder mt-3"><div><i class="bi bi-receipt"></i><strong>No payments yet</strong><span>Payments will appear here when customers make transactions.</span></div></div>
+            {% endif %}
+          </section>
+          <div class="text-muted small mt-3">Dashboard figures are based on this ISP’s records only.</div>
+        </section>
       </div>
-
-    </div>
-
-    <div class="card border-0 shadow-sm">
-      <div class="card-header bg-white py-3">
-        <div class="d-flex justify-content-between align-items-center">
-          <h2 class="h5 fw-bold mb-0">Recent payments</h2>
-          <a href="{% url 'site:payment_list' %}" class="btn btn-sm btn-outline-primary">
-            View all payments
-          </a>
-        </div>
-      </div>
-
-      <div class="card-body p-0">
-        {% if recent_payments %}
-          <div class="table-responsive">
-            <table class="table table-hover align-middle mb-0">
-              <thead class="table-light">
-                <tr>
-                  <th class="ps-3">Customer</th>
-                  <th>Amount</th>
-                  <th>Reference</th>
-                  <th>Status</th>
-                  <th>Date</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for payment in recent_payments %}
-                  <tr>
-                    <td class="ps-3">
-                      <div class="fw-semibold">
-                        {{ payment.customer.name|default:payment.customer.username }}
-                      </div>
-                      <div class="small text-muted">{{ payment.customer.phone }}</div>
-                    </td>
-                    <td class="fw-semibold">
-                      {{ tenant.currency }} {{ payment.amount|floatformat:2 }}
-                    </td>
-                    <td>{{ payment.mpesa_code|default:"—" }}</td>
-                    <td>
-                      {% if payment.status == "completed" %}
-                        <span class="badge text-bg-success">Completed</span>
-                      {% elif payment.status == "pending" %}
-                        <span class="badge text-bg-warning">Pending</span>
-                      {% else %}
-                        <span class="badge text-bg-danger">Failed</span>
-                      {% endif %}
-                    </td>
-                    <td class="small text-muted">
-                      {{ payment.created_at|date:"d M Y, H:i" }}
-                    </td>
-                  </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        {% else %}
-          <div class="text-center py-5">
-            <i class="bi bi-receipt fs-1 text-muted"></i>
-            <p class="fw-semibold mt-3 mb-1">No payments yet</p>
-            <p class="text-muted small mb-0">
-              Payments will appear here when customers make transactions.
-            </p>
-          </div>
-        {% endif %}
-      </div>
-    </div>
-
-    <div class="text-muted small mt-3">
-      Dashboard figures are based on this ISP's records only.
-    </div>
-
+    </main>
   </div>
-</section>
+</div>
+{% endblock %}
+{% block extra_js %}
+<script>
+  (function () {
+    var sidebar = document.getElementById("isp-sidebar");
+    var toggle = document.querySelector("[data-dashboard-sidebar-toggle]");
+    var close = document.querySelector("[data-dashboard-sidebar-close]");
+    if (!sidebar || !toggle || !close) return;
+
+    function setOpen(open) {
+      sidebar.classList.toggle("is-open", open);
+      close.classList.toggle("is-open", open);
+      toggle.setAttribute("aria-expanded", open ? "true" : "false");
+    }
+
+    toggle.addEventListener("click", function () {
+      setOpen(!sidebar.classList.contains("is-open"));
+    });
+    close.addEventListener("click", function () { setOpen(false); });
+    sidebar.addEventListener("click", function (event) {
+      if (event.target.closest("a")) setOpen(false);
+    });
+    document.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") setOpen(false);
+    });
+  })();
+</script>
 {% endblock %}

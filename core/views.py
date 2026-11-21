@@ -1,6 +1,7 @@
 import json
 import logging
 import random
+import secrets
 import string
 from datetime import datetime
 
@@ -14,14 +15,16 @@ from django.views.decorators.http import require_http_methods
 
 from .mikrotik_pppoe import ROUTER_HOST, ROUTER_PASS, ROUTER_PORT, ROUTER_USER
 from .mikrotik_status_checker import MikroTikAPI
-from .models import Customer, Package, Payment
+from .models import Customer, Package, Payment, TenantMpesaSettings
 from .mpesa import stk_push
-from .tenant_utils import default_tenant
+from .integration_services import IntegrationError, daraja_stk_push
 from .services import (
     activate_customer,
     deactivate_customer_on_router,
     sync_customer_to_router,
 )
+from .audit_services import record_audit_event
+from .notification_services import send_tenant_notification
 
 logger = logging.getLogger(__name__)
 
@@ -51,11 +54,7 @@ def _active_payment_tenant(request):
     return tenant
 
 
-def _credentials(customer):
-    """(username, password) the customer must use, depending on service type."""
-    if customer.service_type == "pppoe":
-        return customer.pppoe_username, customer.pppoe_password
-    return customer.username, customer.password
+
 
 
 def home(request):
@@ -172,6 +171,13 @@ def mpesa_callback(request):
 
             customer = activate_customer(payment.customer, package)
             payment_id = payment.pk
+            record_audit_event(
+                tenant=payment.tenant,
+                action="payment.mpesa.completed",
+                object_type="Payment",
+                object_id=payment.pk,
+                summary=f"Safaricom confirmed payment for subscriber '{payment.customer.username}'.",
+            )
 
         # Router synchronization is intentionally outside the DB transaction.
         try:
@@ -188,6 +194,17 @@ def mpesa_callback(request):
             status="completed",
         ).update(
             router_sync_status="succeeded" if synced else "failed"
+        )
+        send_tenant_notification(
+            tenant=payment.tenant,
+            event_type="payment",
+            dedupe_key=f"payment:{payment_id}:completed",
+            subject="ISP subscription payment completed",
+            body=(
+                f"Payment {payment_id} for subscriber {customer.username} "
+                f"was completed. Router synchronization "
+                f"{'succeeded' if synced else 'failed'}."
+            ),
         )
 
         if synced:
@@ -254,6 +271,23 @@ def grant(request):
                 status=400,
             )
 
+        mpesa_settings = TenantMpesaSettings.objects.filter(
+            tenant=tenant,
+        ).first()
+        if mpesa_settings is not None and not mpesa_settings.is_enabled:
+            return JsonResponse(
+                {"status": "error", "message": "M-Pesa is disabled for this ISP."},
+                status=503,
+            )
+        if mpesa_settings is None and not settings.MPESA_ALLOW_SHARED_CREDENTIALS:
+            return JsonResponse(
+                {
+                    "status": "error",
+                    "message": "M-Pesa has not been configured for this ISP.",
+                },
+                status=503,
+            )
+
         account_number = str(account_number or "").strip().upper()
 
         if account_number:
@@ -317,7 +351,7 @@ def grant(request):
                     tenant=tenant,
                     phone=phone,
                     username=username,
-                    password="1234",
+                    password=secrets.token_urlsafe(12),
                     account_number=username,
                     router_id=router_id,
                     service_type="hotspot",
@@ -344,8 +378,22 @@ def grant(request):
 
         # Preserve the existing Daraja call and its argument order.
         # The existing STK-before-payment-row ordering is retained here.
-        stk_response = stk_push(phone, package.price, customer.account_number)
-        logger.info("STK RESPONSE: %s", stk_response)
+        try:
+            if mpesa_settings is None:
+                stk_response = stk_push(phone, package.price, customer.account_number)
+            else:
+                stk_response = daraja_stk_push(
+                    mpesa_settings,
+                    phone,
+                    package.price,
+                    customer.account_number,
+                )
+        except IntegrationError as exc:
+            return JsonResponse(
+                {"status": "error", "message": exc.message},
+                status=503,
+            )
+        logger.info("STK push initiated for tenant %s", tenant.slug)
 
         checkout_id = (
             stk_response.get("CheckoutRequestID")
@@ -353,7 +401,7 @@ def grant(request):
             else None
         )
         if not checkout_id:
-            logger.error("STK PUSH FAILED - no CheckoutRequestID: %s", stk_response)
+            logger.error("STK push returned no CheckoutRequestID for tenant %s", tenant.slug)
             return JsonResponse(
                 {"status": "error", "message": "STK Push failed"},
                 status=500,
@@ -375,8 +423,6 @@ def grant(request):
             "message": "Payment processing initiated",
             "checkout_request_id": checkout_id,
             "account_number": customer.account_number,
-            "username": _credentials(customer)[0],
-            "service_type": customer.service_type,
         })
 
     except Exception:
@@ -389,6 +435,8 @@ def grant(request):
 # ===== VERIFY: poll payment status (read-only) =====
 # Activation happens ONLY in the callback. The old verify also activated, which
 # would double-extend PPPoE time now that renewals stack.
+# Public verification confirms payment only; it must never disclose subscriber
+# credentials to a payer who may not own the account.
 
 @csrf_exempt
 @require_http_methods(["POST"])
@@ -459,16 +507,11 @@ def verify(request):
                     status=400,
                 )
 
-            customer.refresh_from_db()
-            username, password = _credentials(customer)
             return JsonResponse({
                 "Status": "success",
-                "username": username,
-                "tyhK": password,
-                "service_type": customer.service_type,
-                "expires": (
-                    customer.expiry_date.isoformat()
-                    if customer.expiry_date else None
+                "Message": (
+                    "Payment completed. Sign in with your existing account "
+                    "credentials, or contact your ISP for help."
                 ),
             })
 
@@ -542,6 +585,9 @@ def hotspot_login(request):
 @require_http_methods(["GET", "POST"])
 def authenticate_user(request):
     try:
+        tenant = _active_payment_tenant(request)
+        if tenant is None:
+            return HttpResponse("DENY", status=404)
         username = (
             request.GET.get("username")
             or request.POST.get("username")
@@ -552,7 +598,10 @@ def authenticate_user(request):
         if not username:
             return HttpResponse("DENY")
 
-        customer = Customer.objects.filter(username=username).first()
+        customer = Customer.objects.filter(
+            tenant=tenant,
+            username=username,
+        ).first()
         if not customer:
             return HttpResponse("DENY")
         if not customer.is_active:
@@ -574,59 +623,23 @@ def authenticate_user(request):
 
 
 def auto_login(request):
+    tenant = _active_payment_tenant(request)
+    if tenant is None:
+        return HttpResponse("DENY", status=404)
     username = request.GET.get("username")
-    customer = Customer.objects.filter(username=username, is_active=True).first()
+    customer = Customer.objects.filter(
+        tenant=tenant,
+        username=username,
+        is_active=True,
+    ).first()
     if customer:
         return HttpResponse("ALLOW")
     return HttpResponse("DENY")
 
 
-# ===== VOUCHER REDEMPTION =====
-
-@csrf_exempt
-@require_http_methods(["POST"])
-def redeem_voucher(request):
-    from datetime import timedelta
-    from .mikrotik import create_user, enable_user
-
-    try:
-        data = json.loads(request.body)
-        voucher_code = data.get("voucher_code")
-        router_id = data.get("router_id", 2)
-
-        if not voucher_code:
-            return JsonResponse(
-                {"status": "error", "message": "Voucher code required"}, status=400
-            )
-
-        if voucher_code == "FREE123" and getattr(settings, "ENABLE_TEST_VOUCHER", False):
-            username = generate_account()
-            Customer.objects.create(
-                tenant=default_tenant(),
-                phone="voucher",
-                username=username,
-                password="1234",
-                account_number=voucher_code,
-                is_active=True,
-                expiry_date=timezone.now() + timedelta(days=1),
-                router_id=router_id,
-                service_type="hotspot",
-            )
-            create_user(username, "1234", "default")
-            enable_user(username, router_id)
-            return JsonResponse({"status": "success", "username": username, "tyhK": "1234"})
-
-        return JsonResponse({"status": "error", "message": "Invalid voucher code"}, status=400)
-
-    except Exception as e:
-        logger.error(f"Voucher error: {e}")
-        return JsonResponse({"status": "error", "message": "Server error"}, status=500)
-
-
 # ===== MPESA CODE REDEMPTION =====
-# Lets a customer who already paid get their credentials back (e.g. new device).
-# It does NOT extend expiry: the old version added fresh time on every redeem, so
-# one M-Pesa code could be reused for unlimited free access.
+# Confirms a completed payment and restores router provisioning without exposing
+# credentials to whoever holds the receipt code.
 
 @csrf_exempt
 @require_http_methods(["POST"])
@@ -698,12 +711,12 @@ def redeem_mpesa_code(request):
                 status=502,
             )
 
-        username, password = _credentials(customer)
         return JsonResponse({
             "status": "success",
-            "username": username,
-            "tyhK": password,
-            "service_type": customer.service_type,
+            "message": (
+                "Payment confirmed. Sign in with your existing account "
+                "credentials, or contact your ISP for help."
+            ),
         })
 
     except (json.JSONDecodeError, UnicodeDecodeError):

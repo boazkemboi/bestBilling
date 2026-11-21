@@ -1,0 +1,132 @@
+{% extends "tenant_app/base_app.html" %}
+
+{% block title %}Voucher inventory | {{ tenant.name }}{% endblock %}
+
+{% block app_content %}
+<div class="isp-page-heading">
+  <div><h1>Voucher inventory</h1><p>{{ page_subtitle }}</p></div>
+  <a href="{% url 'site:voucher_refill' %}" class="btn btn-outline-primary">Refill subscriber</a>
+</div>
+
+<div class="row g-4 mb-4">
+  <div class="col-lg-5">
+    <section class="isp-card p-3 p-lg-4">
+      <h2 class="h5 fw-bold mb-1">Generate hotspot vouchers</h2>
+      <p class="small text-muted">Codes are shown once and stored as one-way hashes. Save or download them before leaving this page.</p>
+      <form method="post" autocomplete="off" novalidate>
+        {% csrf_token %}
+        {% if form.non_field_errors %}<div class="alert alert-danger">{{ form.non_field_errors }}</div>{% endif %}
+        {% for field in form %}
+        <div class="mb-3">
+          <label for="{{ field.id_for_label }}" class="form-label fw-semibold">{{ field.label }}</label>
+          {{ field }}
+          {% if field.help_text %}<div class="form-text">{{ field.help_text }}</div>{% endif %}
+          {% for error in field.errors %}<div class="text-danger small">{{ error }}</div>{% endfor %}
+        </div>
+        {% endfor %}
+        <button class="btn btn-primary" type="submit"><i class="bi bi-ticket-perforated me-1"></i>Generate vouchers</button>
+      </form>
+    </section>
+  </div>
+  <div class="col-lg-7">
+    {% if issued_codes %}
+    <section class="isp-card p-3 p-lg-4" aria-labelledby="issued-codes-title">
+      <div class="d-flex justify-content-between align-items-start gap-3">
+        <div><h2 id="issued-codes-title" class="h5 fw-bold mb-1">New voucher codes</h2><p class="small text-muted">Valid until {{ expires_at|date:"d M Y, H:i" }}. Codes cannot be recovered later.</p></div>
+        <button class="btn btn-sm btn-outline-primary" type="button" id="download-vouchers">Download CSV</button>
+      </div>
+      <div class="table-responsive">
+        <table class="table table-sm align-middle mb-0">
+          <thead><tr><th>Voucher code</th><th></th></tr></thead>
+          <tbody>{% for code in issued_codes %}<tr><td class="font-monospace fw-semibold">{{ code }}</td><td class="text-end"><button class="btn btn-sm btn-outline-secondary" type="button" data-copy="{{ code }}">Copy</button></td></tr>{% endfor %}</tbody>
+        </table>
+      </div>
+    </section>
+    {% else %}
+    <div class="alert alert-info" role="note">Voucher codes redeem against this ISP's verified tenant domain and the router selected for the batch. No global test codes are accepted.</div>
+    {% endif %}
+  </div>
+</div>
+
+<section class="isp-card">
+  <div class="p-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-3">
+    <h2 class="h5 fw-bold mb-0">Issued vouchers</h2>
+    <form method="get" class="d-flex gap-2">
+      <input class="form-control form-control-sm" name="q" value="{{ search }}" placeholder="Batch or code suffix" aria-label="Search vouchers">
+      <select class="form-select form-select-sm" name="status" aria-label="Voucher status">
+        <option value="">All statuses</option>
+        <option value="unused" {% if status_filter == "unused" %}selected{% endif %}>Unused</option>
+        <option value="redeemed" {% if status_filter == "redeemed" %}selected{% endif %}>Redeemed</option>
+        <option value="expired" {% if status_filter == "expired" %}selected{% endif %}>Expired</option>
+        <option value="revoked" {% if status_filter == "revoked" %}selected{% endif %}>Revoked</option>
+      </select>
+      <button class="btn btn-sm btn-dark" type="submit">Filter</button>
+    </form>
+  </div>
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light"><tr><th class="ps-3">Code suffix</th><th>Batch</th><th>Package</th><th>Router</th><th>Status</th><th>Expires</th><th>Router sync</th><th></th></tr></thead>
+      <tbody>
+        {% for voucher in page_obj %}
+        <tr>
+          <td class="ps-3 font-monospace">••••-{{ voucher.code_suffix }}</td>
+          <td>{{ voucher.batch_name|default:"—" }}</td>
+          <td>{{ voucher.package.name }}</td>
+          <td>{{ voucher.router.name }}</td>
+          <td>
+            {% if voucher.status == "unused" and voucher.expires_at <= now %}<span class="badge text-bg-secondary">Expired</span>
+            {% elif voucher.status == "unused" %}<span class="badge text-bg-warning">Unused</span>
+            {% elif voucher.status == "redeemed" %}<span class="badge text-bg-success">Redeemed</span>
+            {% elif voucher.status == "revoked" %}<span class="badge text-bg-danger">Revoked</span>
+            {% else %}<span class="badge text-bg-secondary">{{ voucher.get_status_display }}</span>{% endif %}
+          </td>
+          <td>{{ voucher.expires_at|date:"d M Y, H:i" }}</td>
+          <td>{{ voucher.get_router_sync_status_display }}</td>
+          <td class="text-nowrap">
+            <a href="{% url 'site:voucher_detail' voucher.pk %}" class="btn btn-sm btn-outline-secondary">Details</a>
+            {% if voucher.status == "redeemed" and voucher.router_sync_status == "failed" and request.membership.role != "finance" %}
+            <form method="post" action="{% url 'site:voucher_retry_sync' voucher.pk %}" class="d-inline">
+              {% csrf_token %}<button class="btn btn-sm btn-outline-primary" type="submit">Retry sync</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% empty %}
+        <tr><td colspan="8" class="text-center text-muted py-5">No voucher records match the selected filters.</td></tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</section>
+
+{% if page_obj.has_other_pages %}
+<nav class="mt-4" aria-label="Voucher pages"><ul class="pagination justify-content-center">
+  {% if page_obj.has_previous %}<li class="page-item"><a class="page-link" href="?q={{ search|urlencode }}&status={{ status_filter|urlencode }}&page={{ page_obj.previous_page_number }}">Previous</a></li>{% endif %}
+  <li class="page-item disabled"><span class="page-link">Page {{ page_obj.number }} of {{ page_obj.paginator.num_pages }}</span></li>
+  {% if page_obj.has_next %}<li class="page-item"><a class="page-link" href="?q={{ search|urlencode }}&status={{ status_filter|urlencode }}&page={{ page_obj.next_page_number }}">Next</a></li>{% endif %}
+</ul></nav>
+{% endif %}
+
+{% if issued_codes %}
+{{ issued_codes|json_script:"voucher-codes-data" }}
+<script>
+  document.querySelectorAll("[data-copy]").forEach(function (button) {
+    button.addEventListener("click", async function () {
+      await navigator.clipboard.writeText(button.dataset.copy);
+      button.textContent = "Copied";
+    });
+  });
+  document.getElementById("download-vouchers").addEventListener("click", function () {
+    var codes = JSON.parse(document.getElementById("voucher-codes-data").textContent);
+    var csv = "Voucher code\r\n" + codes.map(function (code) {
+      return '"' + code.replace(/"/g, '""') + '"';
+    }).join("\r\n");
+    var link = document.createElement("a");
+    link.href = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }));
+    link.download = "isp-voucher-codes.csv";
+    link.click();
+    URL.revokeObjectURL(link.href);
+  });
+</script>
+{% endif %}
+{% endblock %}
