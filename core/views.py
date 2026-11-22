@@ -312,17 +312,20 @@ def grant(request):
             )
 
         account_number = str(account_number or "").strip().upper()
+        customer = None
 
         if account_number:
-            # Public portal: require an existing account in this tenant
-            # matching the selected package service type.
+            # Existing account in this tenant: renewals and returning phones.
+            # The paying phone may differ from the registered phone.
             customer = Customer.objects.filter(
                 tenant=tenant,
                 service_type=package.service_type,
                 account_number=account_number,
             ).first()
 
-            if customer is None:
+            # Unknown account: hotspot falls through to find/create by phone
+            # (new captive-portal phones send a random cookie account).
+            if customer is None and package.service_type != "hotspot":
                 return JsonResponse(
                     {
                         "status": "error",
@@ -330,6 +333,9 @@ def grant(request):
                     },
                     status=404,
                 )
+
+        if customer is not None:
+            pass  # matched by account number
 
         elif package.service_type == "pppoe":
             # Preserve legacy PPPoE phone-based login.
@@ -446,6 +452,7 @@ def grant(request):
             "message": "Payment processing initiated",
             "checkout_request_id": checkout_id,
             "account_number": customer.account_number,
+            "service_type": package.service_type,
         })
 
     except Exception:
