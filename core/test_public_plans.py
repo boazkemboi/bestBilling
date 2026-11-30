@@ -33,6 +33,8 @@ class PublicPlanDisplayTests(TestCase):
         response = self.client.get("/", HTTP_HOST="bestallies.top")
 
         self.assertEqual(response.status_code, 200)
+        self.assertContains(response, 'href="/#pricing">Plans</a>')
+        self.assertNotContains(response, ">Packages</a>")
         self.assertContains(response, "Starter")
         self.assertContains(response, "Growth")
         self.assertNotContains(response, "Retired")
