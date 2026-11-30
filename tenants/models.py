@@ -161,10 +161,21 @@ class SaaSPlan(models.Model):
 
     features = models.JSONField(default=dict, blank=True)
     is_active = models.BooleanField(default=True)
+    is_popular = models.BooleanField(
+        default=False,
+        help_text="Highlight this plan on the public pricing page.",
+    )
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         ordering = ["price"]
+        constraints = [
+            models.UniqueConstraint(
+                fields=["is_popular"],
+                condition=Q(is_popular=True),
+                name="one_popular_saas_plan",
+            ),
+        ]
 
     def __str__(self):
         return self.name

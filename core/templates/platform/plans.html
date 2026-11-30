@@ -7,14 +7,15 @@
     <a class="btn btn-ba" href="{% url 'platform:plan_new' %}"><i class="bi bi-plus-lg me-1"></i>New plan</a>
   </div>
   <div class="ba-card"><div class="table-responsive"><table class="table ba-table">
-    <thead><tr><th>Name</th><th>Price</th><th>Cycle</th><th>Limits (customers / routers / staff)</th><th>ISPs</th><th>Status</th><th></th></tr></thead>
+    <thead><tr><th>Name</th><th>Price</th><th>Cycle</th><th>Limits (customers / routers / staff)</th><th>ISPs</th><th>Status</th><th>Popular</th><th></th></tr></thead>
     <tbody>
     {% for p in plans %}
       <tr><td>{{ p.name }}<div class="small text-muted">{{ p.code }}</div></td><td>{{ p.currency }} {{ p.price|floatformat:"-2" }}</td><td>{{ p.get_billing_cycle_display }}</td>
           <td>{{ p.max_customers }} / {{ p.max_routers }} / {{ p.max_staff }}</td><td>{{ p.tenants }}</td>
           <td>{% if p.is_active %}<span class="ba-badge ba-badge-success">Active</span>{% else %}<span class="ba-badge ba-badge-muted">Inactive</span>{% endif %}</td>
+          <td>{% if p.is_popular %}<span class="ba-badge ba-badge-warning">Popular</span>{% else %}<span class="text-muted">-</span>{% endif %}</td>
           <td><a href="{% url 'platform:plan_edit' p.pk %}">Edit</a></td></tr>
-    {% empty %}<tr><td colspan="7" class="ba-empty">No plans yet. Create one to start subscribing ISPs.</td></tr>{% endfor %}
+    {% empty %}<tr><td colspan="8" class="ba-empty">No plans yet. Create one to start subscribing ISPs.</td></tr>{% endfor %}
     </tbody></table></div></div>
   <p class="small text-muted mt-3">Limits are stored now and enforced server-side in a later stage.</p>
 </div></section>

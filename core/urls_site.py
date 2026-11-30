@@ -18,6 +18,7 @@ from . import (
     views_settings,
     views_vouchers,
     views_wireless,
+    views_search,
 )
 
 app_name = "site"
@@ -37,6 +38,7 @@ urlpatterns = [
     path("billing/payment/<int:payment_id>/", views_account.billing_payment, name="billing_payment"),
     path("billing/request-reactivation/", views_account.request_reactivation, name="request_reactivation"),
     path("app/", views_account.app_home, name="app_home"),
+    path("app/search/", views_search.app_search, name="app_search"),
     path("app/reports/daily/", views_reports.daily_report, name="daily_report"),
     path("app/reports/period/", views_reports.period_report, name="period_report"),
     path("app/reports/activations/", views_reports.activation_history, name="activation_history"),

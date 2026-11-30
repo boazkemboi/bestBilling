@@ -1,6 +1,6 @@
-{% extends "base/base_site.html" %}
+{% extends "tenant_app/base_app.html" %}
 {% block title %}Router sync | {{ tenant.name }}{% endblock %}
-{% block content %}
+{% block app_content %}
 <section class="ba-section"><div class="container">
   <div class="mb-3"><h1 class="h3 mb-0">Router synchronisation</h1>
     <a class="small" href="{% url 'site:app_home' %}">&larr; Dashboard</a> &middot; <a class="small" href="{% url 'routers:list' %}">Routers</a></div>

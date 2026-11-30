@@ -220,12 +220,20 @@ class PlanForm(forms.ModelForm):
     class Meta:
         model = SaaSPlan
         fields = ["name", "code", "description", "price", "currency", "billing_cycle",
-                  "max_customers", "max_routers", "max_staff", "is_active"]
+                  "max_customers", "max_routers", "max_staff", "is_active", "is_popular"]
         widgets = {"description": forms.Textarea(attrs={"rows": 3})}
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         style(self)
+
+    def clean_is_popular(self):
+        is_popular = self.cleaned_data["is_popular"]
+        if is_popular and SaaSPlan.objects.filter(is_popular=True).exclude(
+            pk=self.instance.pk
+        ).exists():
+            raise forms.ValidationError("Only one plan can be highlighted as popular.")
+        return is_popular
 
 
 class DomainForm(forms.Form):

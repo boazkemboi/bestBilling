@@ -1,6 +1,6 @@
-{% extends "base/base_site.html" %}
+{% extends "tenant_app/base_app.html" %}
 {% block title %}{{ title }} | {{ tenant.name }}{% endblock %}
-{% block content %}
+{% block app_content %}
 <section class="ba-section"><div class="container" style="max-width:620px">
   <h1 class="h3 mb-3">{{ title }}</h1>
   {% if note %}<p class="text-muted">{{ note }}</p>{% endif %}

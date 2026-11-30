@@ -101,8 +101,10 @@
   .isp-topbar-left, .isp-topbar-right { display: flex; align-items: center; gap: .8rem; }
   .isp-topbar-title { margin: 0; color: var(--isp-ink); font-size: 1rem; font-weight: 750; }
   .isp-topbar-subtitle { margin: .15rem 0 0; color: var(--isp-muted); font-size: .76rem; }
-  .isp-search { display: flex; width: min(300px, 30vw); align-items: center; gap: .55rem; padding: .55rem .75rem; border: 1px solid var(--isp-line); border-radius: 9px; color: var(--isp-muted); background: #f8fafc; font-size: .8rem; }
-  .isp-search span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .isp-search { display: flex; width: min(300px, 30vw); align-items: center; gap: .55rem; padding: .45rem .75rem; border: 1px solid var(--isp-line); border-radius: 9px; color: var(--isp-muted); background: #f8fafc; font-size: .8rem; }
+  .isp-search:focus-within { border-color: #71c6dd; box-shadow: 0 0 0 3px rgba(113,198,221,.18); }
+  .isp-search input { width: 100%; min-width: 0; padding: 0; border: 0; outline: 0; color: var(--isp-ink); background: transparent; font: inherit; }
+  .isp-search input::placeholder { color: var(--isp-muted); opacity: 1; }
   .isp-user { display: flex; align-items: center; gap: .6rem; padding-left: .85rem; border-left: 1px solid var(--isp-line); }
   .isp-user-avatar { display: grid; width: 36px; height: 36px; place-items: center; border-radius: 50%; color: #17627b; background: #e2f5fa; font-weight: 800; }
   .isp-user-name { color: var(--isp-ink); font-size: .78rem; font-weight: 700; }
@@ -158,7 +160,8 @@
     .isp-sidebar.is-open { transform: translateX(0); }
     .isp-mobile-shade.is-open { position: fixed; inset: 0; z-index: 1030; display: block; background: rgba(14,23,34,.48); }
     .isp-menu-toggle { display: inline-grid; width: 38px; height: 38px; place-items: center; border: 1px solid var(--isp-line); border-radius: 9px; color: #405064; background: #fff; }
-    .isp-search, .isp-user-copy { display: none; }
+    .isp-search { width: min(220px, 34vw); }
+    .isp-user-copy { display: none; }
     .isp-topbar { min-height: 65px; }
     .isp-content { padding-top: 1.2rem; }
     .isp-chart-grid { grid-template-columns: 1fr; }
@@ -190,7 +193,10 @@
           </div>
         </div>
         <div class="isp-topbar-right">
-          <div class="isp-search" aria-label="Search is not available yet"><i class="bi bi-search"></i><span>Search dashboard (coming soon)</span></div>
+          <form class="isp-search" method="get" action="{% url 'site:app_search' %}" role="search">
+            <i class="bi bi-search" aria-hidden="true"></i>
+            <input type="search" name="q" placeholder="Search dashboard" aria-label="Search customers, packages, and payments" autocomplete="off">
+          </form>
           <div class="isp-user">
             <span class="isp-user-avatar" aria-hidden="true">{{ tenant.name|first|upper }}</span>
             <div class="isp-user-copy">

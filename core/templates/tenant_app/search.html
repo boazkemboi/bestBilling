@@ -1,0 +1,74 @@
+{% extends "tenant_app/base_app.html" %}
+
+{% block title %}Search | {{ tenant.name }}{% endblock %}
+
+{% block app_content %}
+  <div class="isp-page-heading">
+    <div>
+      <h1>Search</h1>
+      <p>Find customers, packages, and payments in {{ tenant.name }}.</p>
+    </div>
+  </div>
+
+  {% if not search_query %}
+    <div class="isp-card p-4 text-muted">
+      Enter a name, phone number, account number, package, or payment reference in the search bar.
+    </div>
+  {% else %}
+    <p class="text-muted mb-4">Results for <strong>{{ search_query }}</strong> (up to 10 matches per category).</p>
+
+    <section class="isp-card mb-4" aria-labelledby="search-customers-heading">
+      <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+        <h2 class="h5 mb-0" id="search-customers-heading">Customers</h2>
+        <a href="{% url 'site:customer_list' %}?q={{ search_query|urlencode }}" class="small">View all</a>
+      </div>
+      {% for customer in customers %}
+        <a class="d-flex justify-content-between align-items-center gap-3 p-3 border-bottom text-decoration-none" href="{% url 'site:customer_detail' customer.pk %}">
+          <span>
+            <strong class="d-block">{{ customer.name|default:customer.username }}</strong>
+            <span class="small text-muted">{{ customer.phone }}{% if customer.account_number %} · {{ customer.account_number }}{% endif %}</span>
+          </span>
+          <span class="small text-muted">{{ customer.get_service_type_display }} · {% if customer.is_active %}Active{% else %}Inactive{% endif %}</span>
+        </a>
+      {% empty %}
+        <p class="p-3 mb-0 text-muted">No matching customers.</p>
+      {% endfor %}
+    </section>
+
+    <section class="isp-card mb-4" aria-labelledby="search-packages-heading">
+      <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+        <h2 class="h5 mb-0" id="search-packages-heading">Packages</h2>
+        <a href="{% url 'site:package_list' %}?q={{ search_query|urlencode }}" class="small">View all</a>
+      </div>
+      {% for package in packages %}
+        <a class="d-flex justify-content-between align-items-center gap-3 p-3 border-bottom text-decoration-none" href="{% url 'site:package_list' %}?q={{ search_query|urlencode }}">
+          <span>
+            <strong class="d-block">{{ package.name }}</strong>
+            <span class="small text-muted">{{ package.speed|default:"Speed not set" }} · {{ package.price|floatformat:"-2" }}</span>
+          </span>
+          <span class="small text-muted">{{ package.get_service_type_display }} · {% if package.is_active %}Active{% else %}Inactive{% endif %}</span>
+        </a>
+      {% empty %}
+        <p class="p-3 mb-0 text-muted">No matching packages.</p>
+      {% endfor %}
+    </section>
+
+    <section class="isp-card" aria-labelledby="search-payments-heading">
+      <div class="p-3 border-bottom d-flex justify-content-between align-items-center">
+        <h2 class="h5 mb-0" id="search-payments-heading">Payments</h2>
+        <a href="{% url 'site:payment_list' %}?q={{ search_query|urlencode }}" class="small">View all</a>
+      </div>
+      {% for payment in payments %}
+        <a class="d-flex justify-content-between align-items-center gap-3 p-3 border-bottom text-decoration-none" href="{% url 'site:payment_detail' payment.pk %}">
+          <span>
+            <strong class="d-block">{{ payment.customer.name|default:payment.customer.username }} · {{ payment.amount|floatformat:"-2" }}</strong>
+            <span class="small text-muted">{% if payment.payment_reference %}{{ payment.payment_reference }}{% elif payment.mpesa_code %}{{ payment.mpesa_code }}{% else %}Payment #{{ payment.pk }}{% endif %} · {{ payment.created_at|date:"d M Y" }}</span>
+          </span>
+          <span class="small text-muted">{{ payment.get_status_display }}</span>
+        </a>
+      {% empty %}
+        <p class="p-3 mb-0 text-muted">No matching payments.</p>
+      {% endfor %}
+    </section>
+  {% endif %}
+{% endblock %}

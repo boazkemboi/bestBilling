@@ -3,6 +3,7 @@ from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 
 from core import platform_services as svc
+from core.forms_platform import PlanForm
 from core.models import Customer
 from tenants.models import (
     SaaSPlan, Tenant, TenantDomain, TenantMembership, TenantSubscription,
@@ -35,6 +36,30 @@ class PlatformTests(TestCase):
         self.client.force_login(self.root)
         for path in ("/platform/", "/platform/tenants/", "/platform/plans/", "/platform/tenants/new/"):
             self.assertEqual(self.client.get(path, HTTP_HOST=PLATFORM).status_code, 200, path)
+
+    def test_platform_allows_only_one_popular_plan(self):
+        SaaSPlan.objects.create(
+            name="Growth",
+            code="growth",
+            price=2000,
+            is_popular=True,
+        )
+        form = PlanForm(data={
+            "name": self.plan.name,
+            "code": self.plan.code,
+            "description": self.plan.description,
+            "price": str(self.plan.price),
+            "currency": self.plan.currency,
+            "billing_cycle": self.plan.billing_cycle,
+            "max_customers": self.plan.max_customers,
+            "max_routers": self.plan.max_routers,
+            "max_staff": self.plan.max_staff,
+            "is_active": "on",
+            "is_popular": "on",
+        }, instance=self.plan)
+
+        self.assertFalse(form.is_valid())
+        self.assertIn("is_popular", form.errors)
 
     def test_platform_not_served_on_tenant_domain(self):
         self.client.force_login(self.root)

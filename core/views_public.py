@@ -7,6 +7,7 @@ from .models import Package
 from . import platform_services as platform_svc
 from .forms_platform import ISPRegistrationForm
 from .tenancy import scoped
+from tenants.models import SaaSPlan
 
 
 def _active_packages(request):
@@ -20,10 +21,8 @@ def _active_packages(request):
 def home(request):
     if getattr(request, "host_kind", "root") == "unknown":
         raise Http404("Tenant not found")
-    hotspot, pppoe = _active_packages(request)
     return render(request, "public/home.html", {
-        "hotspot_packages": hotspot[:3],
-        "pppoe_packages": pppoe[:3],
+        "platform_plans": SaaSPlan.objects.filter(is_active=True).order_by("price", "pk"),
     })
 
 
