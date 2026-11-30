@@ -439,15 +439,37 @@ img {
   box-shadow: 0 14px 36px rgba(61, 168, 197, .2);
 }
 
+.ba-plan-card.is-popular .ba-plan-content {
+  padding-top: 6rem;
+}
+
 .ba-plan-popular {
-  padding: .55rem 1rem;
+  position: absolute;
+  top: 1rem;
+  left: 1rem;
+  z-index: 1;
+  display: flex;
+  width: 4.25rem;
+  height: 4.25rem;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: .15rem;
+  border: 3px solid #fff;
+  border-radius: 50%;
   color: var(--ba-dark);
   background: var(--ba-primary);
-  font-size: .76rem;
+  box-shadow: 0 0 0 1px var(--ba-primary-dark), 0 4px 12px rgba(37, 52, 70, .16);
+  font-size: .62rem;
   font-weight: 800;
-  letter-spacing: .08em;
+  letter-spacing: .04em;
+  line-height: 1;
   text-align: center;
   text-transform: uppercase;
+}
+
+.ba-plan-popular i {
+  font-size: .8rem;
 }
 
 .ba-plan-price {
