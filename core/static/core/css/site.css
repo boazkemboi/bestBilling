@@ -435,8 +435,8 @@ img {
 }
 
 .ba-plan-card.is-popular {
-  border: 2px solid var(--ba-primary-dark);
-  box-shadow: 0 14px 36px rgba(61, 168, 197, .2);
+  border: 3px solid var(--ba-primary-dark);
+  box-shadow: 0 14px 36px rgba(61, 168, 197, .24);
 }
 
 .ba-plan-card.is-popular .ba-plan-content {
@@ -446,7 +446,7 @@ img {
 .ba-plan-popular {
   position: absolute;
   top: 1rem;
-  left: 1rem;
+  right: 1rem;
   z-index: 1;
   display: flex;
   width: 4.25rem;
