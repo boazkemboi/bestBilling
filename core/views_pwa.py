@@ -29,5 +29,8 @@ def service_worker(request):
         SERVICE_WORKER_PATH,
         "application/javascript; charset=utf-8",
     )
+    response["Cache-Control"] = "no-cache, no-store, max-age=0, must-revalidate"
+    response["CDN-Cache-Control"] = "no-store"
+    response["Cloudflare-CDN-Cache-Control"] = "no-store"
     response["Service-Worker-Allowed"] = "/"
     return response

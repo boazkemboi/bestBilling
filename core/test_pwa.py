@@ -26,7 +26,12 @@ class PwaEndpointTests(SimpleTestCase):
 
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response["Service-Worker-Allowed"], "/")
-        self.assertEqual(response["Cache-Control"], "no-cache")
+        self.assertEqual(
+            response["Cache-Control"],
+            "no-cache, no-store, max-age=0, must-revalidate",
+        )
+        self.assertEqual(response["CDN-Cache-Control"], "no-store")
+        self.assertEqual(response["Cloudflare-CDN-Cache-Control"], "no-store")
         self.assertIn(b"event.respondWith(fetch(event.request))", body)
 
     def test_manifest_icons_are_pngs_with_required_dimensions(self):
