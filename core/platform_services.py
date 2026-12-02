@@ -241,7 +241,7 @@ def create_saas_payment(tenant, plan):
 def complete_saas_payment(payment_id, result_code, receipt):
     now = timezone.now()
     with transaction.atomic():
-        payment = TenantPayment.objects.select_for_update().select_related(
+        payment = TenantPayment.objects.select_for_update(of=("self",)).select_related(
             "tenant", "subscription__plan"
         ).get(pk=payment_id)
         if payment.status != TenantPayment.Status.PENDING:

@@ -419,10 +419,7 @@ async function startPayment() {
             throw new Error(data.message || "Could not initiate payment.");
         }
 
-        if (
-            data.account_number !== account ||
-            data.service_type !== selectedService
-        ) {
+        if (data.account_number !== account) {
             throw new Error("Payment response did not match the verified account.");
         }
 

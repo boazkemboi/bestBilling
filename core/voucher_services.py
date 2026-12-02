@@ -116,7 +116,7 @@ def redeem_voucher(code, tenant, customer=None, allow_replay=True):
 
     with transaction.atomic():
         voucher = (
-            TenantVoucher.objects.select_for_update()
+            TenantVoucher.objects.select_for_update(of=("self",))
             .select_related("package", "router", "customer")
             .filter(
                 tenant=tenant,

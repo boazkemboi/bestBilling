@@ -269,7 +269,7 @@ def queue_customer_message(*, tenant, customer, channel, body, created_by):
 
 def dispatch_message(message):
     with transaction.atomic():
-        message = TenantMessage.objects.select_for_update().select_related(
+        message = TenantMessage.objects.select_for_update(of=("self",)).select_related(
             "customer",
         ).get(pk=message.pk)
         if message.status != "pending":

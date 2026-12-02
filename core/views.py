@@ -120,7 +120,7 @@ def mpesa_callback(request):
         # Any duplicate ID is ambiguous, regardless of payment status.
         with transaction.atomic():
             matches = list(
-                Payment.objects.select_for_update()
+                Payment.objects.select_for_update(of=("self",))
                 .select_related("tenant", "customer", "package")
                 .filter(checkout_request_id=checkout_id)[:2]
             )
@@ -322,10 +322,7 @@ def grant(request):
                 service_type=package.service_type,
                 account_number=account_number,
             ).first()
-
-            # Unknown account: hotspot falls through to find/create by phone
-            # (new captive-portal phones send a random cookie account).
-            if customer is None and package.service_type != "hotspot":
+            if customer is None:
                 return JsonResponse(
                     {
                         "status": "error",
@@ -452,7 +449,6 @@ def grant(request):
             "message": "Payment processing initiated",
             "checkout_request_id": checkout_id,
             "account_number": customer.account_number,
-            "service_type": package.service_type,
         })
 
     except Exception:
