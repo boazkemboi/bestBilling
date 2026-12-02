@@ -148,6 +148,16 @@ Run expiry notices once daily:
 
 Notices are deduplicated per subscriber and expiry date. Delivery attempts and failures appear under **Settings → User notifications**.
 
+## PWA and static files
+
+Deployments must install `requirements.txt` and run `python manage.py collectstatic
+--noinput`. WhiteNoise serves collected static assets with short cache lifetimes;
+the root `/manifest.json` and `/sw.js` endpoints use revalidation headers. Confirm
+these URLs and `/static/core/pwa/icons/icon-192.png` and
+`/static/core/pwa/icons/icon-512.png` return successfully over the production
+HTTPS hostname. The web server or reverse proxy must terminate TLS and provide
+the forwarded HTTPS scheme configured in Django.
+
 ## Backups and router access
 
 - Download tenant backups from **System → Backup / restore** and store them outside the web root with restricted access.

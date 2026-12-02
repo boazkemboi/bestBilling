@@ -3,6 +3,16 @@
    Brand: #71c6dd / #2d2d39
    ========================================================= */
 
+.ba-pwa-dialog {
+  width: min(28rem, calc(100% - 2rem));
+  padding: 1.5rem;
+  border: 0;
+  border-radius: 1rem;
+  color: #303442;
+  box-shadow: 0 1rem 3rem rgba(20, 28, 40, .25);
+}
+.ba-pwa-dialog::backdrop { background: rgba(25, 32, 44, .55); }
+
 :root {
   --ba-primary: #71c6dd;
   --ba-primary-dark: #3da8c5;

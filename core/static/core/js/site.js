@@ -36,4 +36,78 @@
     var btn = e.target.querySelector("[data-once]");
     if (btn) { btn.disabled = true; }
   });
+
+  var installButton = document.querySelector("[data-pwa-install]");
+  var installDialog = document.querySelector("[data-pwa-ios-dialog]");
+  var deferredInstallPrompt = null;
+  var userAgent = window.navigator.userAgent || "";
+  var isIOS = /iPad|iPhone|iPod/.test(userAgent) ||
+    (window.navigator.platform === "MacIntel" && window.navigator.maxTouchPoints > 1);
+  var isIOSSafari = isIOS && /Safari/.test(userAgent) &&
+    !/(CriOS|FxiOS|EdgiOS|OPiOS|DuckDuckGo|GSA)/.test(userAgent);
+  var isMacSafari = !isIOS && /Macintosh/.test(userAgent) && /Safari/.test(userAgent) &&
+    !/(Chrome|Chromium|Edg|OPR)/.test(userAgent);
+  var isSafariInstallGuide = isIOSSafari || isMacSafari;
+  var isStandalone = (window.matchMedia &&
+    window.matchMedia("(display-mode: standalone)").matches) ||
+    window.navigator.standalone === true;
+
+  if ("serviceWorker" in window.navigator) {
+    window.addEventListener("load", function () {
+      window.navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(function (error) {
+        console.error("BestAllies service worker registration failed:", error);
+      });
+    });
+  }
+
+  if (installButton) {
+    function hideInstallButton() {
+      installButton.hidden = true;
+    }
+
+    if (isStandalone) {
+      hideInstallButton();
+    } else if (isSafariInstallGuide && installDialog) {
+      installButton.textContent = "How to install";
+      installButton.hidden = false;
+      var iosSteps = installDialog.querySelector("[data-pwa-ios-steps]");
+      var macSteps = installDialog.querySelector("[data-pwa-mac-steps]");
+      var dialogTitle = installDialog.querySelector("[data-pwa-install-title]");
+      if (iosSteps) iosSteps.hidden = !isIOSSafari;
+      if (macSteps) macSteps.hidden = !isMacSafari;
+      if (dialogTitle && isMacSafari) dialogTitle.textContent = "Add BestAllies to your Dock";
+      installButton.addEventListener("click", function () {
+        if (typeof installDialog.showModal === "function") {
+          installDialog.showModal();
+        } else {
+          installDialog.setAttribute("open", "");
+        }
+      });
+    }
+
+    window.addEventListener("beforeinstallprompt", function (event) {
+      if (isStandalone) return;
+      event.preventDefault();
+      deferredInstallPrompt = event;
+      installButton.textContent = "Install app";
+      installButton.hidden = false;
+    });
+
+    window.addEventListener("appinstalled", hideInstallButton);
+
+    installButton.addEventListener("click", async function () {
+      if (!deferredInstallPrompt) return;
+
+      var installPrompt = deferredInstallPrompt;
+      deferredInstallPrompt = null;
+      hideInstallButton();
+      try {
+        await installPrompt.prompt();
+        var choice = await installPrompt.userChoice;
+        if (choice.outcome === "accepted") hideInstallButton();
+      } catch (error) {
+        console.error("BestAllies app installation prompt failed:", error);
+      }
+    });
+  }
 })();
