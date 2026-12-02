@@ -64,135 +64,23 @@ do not grant that privilege to the production runtime role:
 & 'C:\Program Files\PostgreSQL\19\bin\createdb.exe' --owner=bestbilling_test bestbilling_migration_test
 ```
 
-## SQLite production-data migration and cutover
+## PostgreSQL operations
 
-This is a manual, approval-gated procedure. Do not change production application
-environment variables, restart production services, or begin serving writes on
-PostgreSQL until the separate-database rehearsal, application tests, and explicit
-cutover approval are complete. Do not run `flush`, drop/recreate production
-tables, or overwrite either SQLite file. The downloaded `db.sqlite3.backup` is
-the authoritative import source; preserve it and the existing production
-`db.sqlite3` unchanged until PostgreSQL operation has been fully verified.
+Local development and EC2 production now use PostgreSQL exclusively through
+`DATABASE_URL`; Django refuses to start with a missing or non-PostgreSQL URL.
+The authoritative migration completed with 443 verified rows across 27 models,
+including tenant, customer, router, user, and payment relationships. Both
+SQLite database files have been retired from the local project and production
+host. They are ignored by Git (`db.sqlite3*`) and must not be recreated for
+normal development, deployment, backup, or rollback.
 
-### 1. Prepare and rehearse in a separate PostgreSQL database
+The one-time `import_sqlite_backup` management command is retained only for an
+explicitly approved import from an external historical SQLite archive; it is
+not part of normal application operation. Do not point the running application
+at SQLite or switch back to a stale database snapshot after PostgreSQL writes.
+Use PostgreSQL backups and a data-reconciliation plan for recovery.
 
-Use a dedicated non-production PostgreSQL role/database and a `DATABASE_URL`
-that points only to that database. Never put production credentials in a local
-`.env`. The import command requires the exact target database name, refuses a
-non-PostgreSQL or non-empty application database, opens the SQLite source
-read-only, checks source integrity/foreign keys and migration state, checks
-destination migration state, compares generated content-type/permission
-schemas, then verifies every model count and serialized record and checks PostgreSQL
-constraints. Because `core.0012` seeds one default tenant/domain when Django
-migrations run, the importer replaces only those exact migration-created rows
-inside its transaction and only after confirming equivalent rows exist in the
-source and all other destination application tables are empty. It also replaces
-only migration-generated content-type/permission rows within that transaction
-so the source primary keys and permission relationships can be preserved. Any
-failed verification rolls back the import.
-
-From the project directory, after setting the local test database URL:
-
-```powershell
-$env:DATABASE_URL = 'postgresql://bestbilling_test:<URL-encoded-password>@127.0.0.1:5432/bestbilling_migration_test'
-$env:DATABASE_SSL_REQUIRE = 'False'
-.\venv\Scripts\python.exe -m pip install -r requirements.txt
-.\venv\Scripts\python.exe manage.py migrate --noinput
-.\venv\Scripts\python.exe manage.py import_sqlite_backup --source .\db.sqlite3.backup --expected-database bestbilling_migration_test
-.\venv\Scripts\python.exe manage.py check
-.\venv\Scripts\python.exe manage.py test
-```
-
-Run the import command only against a newly provisioned, empty test database.
-Review its success output before continuing. Verify tenant isolation and payment
-processing with the existing focused tests as well as the full suite. Exercise
-the application against the test database and a payment-provider sandbox; do
-not send real payment requests for this verification.
-
-### 2. Provision production PostgreSQL without touching the application
-
-On the production EC2 host, provision a dedicated database role and database
-through the local PostgreSQL administrator. Use a unique generated password;
-do not place it in shell history or source control. For example, on a host using
-the `postgres` OS account:
-
-```sh
-sudo apt-get update
-sudo apt-get install -y postgresql postgresql-contrib
-pg_lsclusters
-pg_isready -h 127.0.0.1 -p 5432
-sudo -u postgres createuser --pwprompt bestbilling_app
-sudo -u postgres createdb --owner=bestbilling_app bestbilling_prod
-```
-
-Store the production-only `DATABASE_URL`, `DATABASE_SSL_REQUIRE=True`,
-`DJANGO_SECRET_KEY`, and `BA_ENCRYPTION_KEYS` in the deployment secret manager
-or the existing `.env` file, which must be readable by the Gunicorn service user
-and restricted to that user (for example, `chown ubuntu:ubuntu .env` and
-`chmod 600 .env`). A root-only environment file will not work unless the service
-is explicitly configured to read it. The URL must point only to
-`bestbilling_prod`; use the deployment's actual hostname, role, and
-URL-encoded password. Keep PostgreSQL bound to loopback when it shares the EC2
-host, and verify that the application's connection uses TLS. Do not edit Nginx,
-DNS, Gunicorn configuration, payment integrations, or production service state
-as part of database preparation.
-
-Transfer the authoritative backup to a restricted staging location on EC2 (do
-not copy it over the deployed database):
-
-```powershell
-scp .\db.sqlite3.backup <ec2-user>@<ec2-host>:/tmp/bestbilling-authoritative.sqlite3
-Get-FileHash .\db.sqlite3.backup -Algorithm SHA256
-ssh <ec2-user>@<ec2-host> sha256sum /tmp/bestbilling-authoritative.sqlite3
-ssh <ec2-user>@<ec2-host> chmod 600 /tmp/bestbilling-authoritative.sqlite3
-```
-
-Confirm the transferred file's SHA-256 matches the local backup before using
-it. Preserve both SQLite files and the staged copy. Install the release's
-requirements and apply Django migrations only to the new PostgreSQL database:
-
-```sh
-cd <release-directory>
-set -a
-. <production-environment-file>
-set +a
-python -m pip install -r requirements.txt
-python manage.py migrate --noinput
-python manage.py import_sqlite_backup \
-  --source /tmp/bestbilling-authoritative.sqlite3 \
-  --expected-database bestbilling_prod
-python manage.py check
-```
-
-Review the import success output and record the backup hash, PostgreSQL backup,
-test results from the separate rehearsal, and row-count/data-integrity
-verification. Do not run the test suite against the production database.
-Before cutover,
-perform an application-level read-only smoke test of tenants, customer lists,
-router associations, and historical payments. Use the existing tenant-isolation
-and payment tests; production payment processing itself is not part of this
-procedure. Stop here and obtain explicit approval before changing the
-production application's environment or restarting any production service.
-
-### 3. Approved cutover and rollback
-
-After approval, use the deployment's existing process to set
-`DATABASE_URL` to `bestbilling_prod` and restart the application. This migration
-does not authorize changes to DNS, Nginx, Gunicorn definitions, scheduled jobs,
-or payment integrations. Keep the prior application release, its original
-environment, and both SQLite files intact. Verify health, tenant isolation,
-read/write behavior, payment-record visibility, and payment-provider sandbox
-behavior before declaring production complete.
-
-Before PostgreSQL accepts application writes, rollback is to restore the prior
-release and its prior SQLite environment; do not delete or overwrite PostgreSQL.
-After PostgreSQL accepts writes, switching back to the SQLite snapshot would
-lose those writes. In that case, keep PostgreSQL serving, take a PostgreSQL
-backup, and require an explicitly approved reconciliation/rollback plan before
-switching databases. Do not imply that changing `DATABASE_URL` alone is a
-safe post-write rollback.
-
-### 4. PostgreSQL backups and restore
+### PostgreSQL backups and restore
 
 Create encrypted, access-restricted PostgreSQL custom-format backups and store
 them outside the application/web root. Run these on the database host with the
@@ -238,9 +126,9 @@ gpg --decrypt /secure-backups/<backup-file>.dump.gpg |
 After restoring, run `python manage.py check` with `DATABASE_URL` pointed at the
 restore-test database and validate representative tenant/payment records. Keep
 retention, encryption, access controls, off-host copies, and restore drills
-under the normal production backup policy. SQLite source files should be
-archived read-only until the production PostgreSQL system and its backups are
-fully verified.
+under the normal production backup policy. Keep the GPG passphrase escrowed
+separately from the database host and encrypted backup. Recovery uses PostgreSQL
+dumps; do not recreate or depend on SQLite files.
 
 ## Scheduled commands
 
