@@ -1,5 +1,6 @@
 """Brand context for all templates, read from the resolved tenant."""
 from django.conf import settings
+from django.templatetags.static import static
 
 from .tenancy import current_tenant
 
@@ -15,6 +16,18 @@ DEFAULT_BRAND = {
     "address": "",
     "logo_url": "",
 }
+
+
+PLATFORM_LOGO = "core/images/logo.svg"
+
+
+def _platform_logo_url():
+    """Static URL of the BestAllies logo; falls back to a plain path if the
+    static manifest has not been rebuilt yet (never break page rendering)."""
+    try:
+        return static(PLATFORM_LOGO)
+    except ValueError:
+        return f"{settings.STATIC_URL}{PLATFORM_LOGO}"
 
 
 def branding(request):
@@ -33,5 +46,9 @@ def branding(request):
             brand["contact_email"] = tenant.contact_email
             brand["contact_phone"] = tenant.contact_phone
             brand["address"] = ""
+    # The BestAllies logo is only used for BestAllies itself (or platform pages with no
+    # tenant). Other ISPs keep their own logo or the neutral icon.
+    brand["platform_logo_url"] = _platform_logo_url()
+    brand["use_platform_logo"] = (tenant is None or tenant.slug == "bestallies") and not brand["logo_url"]
     brand.update(getattr(settings, "BRAND", {}) or {})
     return {"brand": brand}

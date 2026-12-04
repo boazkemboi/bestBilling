@@ -114,6 +114,13 @@ img {
   letter-spacing: -.035em;
 }
 
+.ba-brand-logo {
+  display: inline-block;
+  width: auto;
+  height: 28px;
+  vertical-align: middle;
+}
+
 .ba-brand-mark {
   display: inline-flex;
   width: 38px;

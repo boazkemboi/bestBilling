@@ -1,6 +1,10 @@
 <aside class="isp-sidebar" id="isp-sidebar" aria-label="ISP dashboard navigation">
   <a class="isp-brand text-decoration-none" href="{% url 'site:app_home' %}">
+    {% if brand.use_platform_logo %}
+    <span class="isp-brand-mark isp-brand-mark--logo"><img src="{{ brand.platform_logo_url }}" alt="" width="26" height="24"></span>
+    {% else %}
     <span class="isp-brand-mark"><i class="bi bi-wifi"></i></span>
+    {% endif %}
     <span>{{ tenant.name }}</span>
   </a>
   <div class="isp-nav-label">Workspace</div>
