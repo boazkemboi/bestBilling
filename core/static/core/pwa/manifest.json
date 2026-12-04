@@ -1,8 +1,8 @@
 {
   "id": "/app/",
-  "name": "BestAllies ISP Billing",
-  "short_name": "BestAllies",
-  "description": "BestAllies ISP billing and subscriber management.",
+  "name": "Best ISP Billing System",
+  "short_name": "BestBilling",
+  "description": "Best ISP Billing System: billing and subscriber management for internet service providers.",
   "start_url": "/app/",
   "scope": "/",
   "display": "standalone",
